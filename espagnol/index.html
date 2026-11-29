@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Mi Español Intensivo</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#5c3344">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Español">
+<style>
+  :root{
+    --rose: #f3dde0;
+    --rose-deep: #e8c3c9;
+    --prune: #5c3344;
+    --prune-dark: #3f2130;
+    --creme: #fdf8f3;
+    --or: #cba35c;
+    --or-light: #e8d2a3;
+    --text: #3f2130;
+    --muted: #8a7078;
+    --ok: #6f9b7a;
+    --bad: #c9726a;
+    --radius: 18px;
+    --shadow: 0 8px 24px rgba(92,51,68,0.12);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Georgia', 'Iowan Old Style', serif;
+    background: linear-gradient(180deg,var(--creme) 0%, var(--rose) 100%);
+    color:var(--text); min-height:100vh;
+  }
+  .wrap{max-width:720px;margin:0 auto;padding:18px 16px 90px;}
+  header.top{
+    text-align:center; padding:18px 0 10px;
+  }
+  header.top h1{
+    font-size:1.5rem; margin:0; color:var(--prune-dark); letter-spacing:0.5px;
+  }
+  header.top p{margin:4px 0 0; color:var(--muted); font-size:0.85rem; font-style:italic;}
+
+  .card{
+    background:#fff; border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:18px; margin-bottom:16px;
+  }
+  .stat-row{display:flex; gap:10px; margin-bottom:16px;}
+  .stat{
+    flex:1; background:#fff; border-radius:14px; padding:12px 10px; text-align:center;
+    box-shadow:var(--shadow);
+  }
+  .stat .num{font-size:1.4rem; color:var(--prune); font-weight:bold;}
+  .stat .lbl{font-size:0.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px;}
+
+  nav.tabs{
+    position:fixed; bottom:0; left:0; right:0; background:#fff;
+    display:flex; justify-content:space-around; padding:8px 4px calc(8px + env(safe-area-inset-bottom));
+    box-shadow:0 -4px 16px rgba(92,51,68,0.12); z-index:50;
+  }
+  nav.tabs button{
+    background:none; border:none; font-family:inherit; font-size:0.62rem; color:var(--muted);
+    display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 2px; flex:1;
+  }
+  nav.tabs button .ico{font-size:1.15rem;}
+  nav.tabs button.active{color:var(--prune);}
+  nav.tabs button.active .ico{transform:scale(1.1);}
+
+  h2.section-title{
+    color:var(--prune-dark); font-size:1.1rem; margin:0 0 12px; display:flex; align-items:center; gap:8px;
+  }
+  h2.section-title .dot{width:8px;height:8px;border-radius:50%;background:var(--or);}
+
+  .pill-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;}
+  .pill{
+    border:1px solid var(--rose-deep); background:var(--creme); color:var(--prune);
+    border-radius:999px; padding:6px 13px; font-size:0.78rem; cursor:pointer;
+  }
+  .pill.active{background:var(--prune); color:#fff; border-color:var(--prune);}
+
+  button.btn{
+    background:var(--prune); color:#fff; border:none; border-radius:999px;
+    padding:12px 20px; font-size:0.92rem; font-family:inherit; cursor:pointer; width:100%;
+  }
+  button.btn.secondary{background:var(--creme); color:var(--prune); border:1px solid var(--rose-deep);}
+  button.btn.gold{background:var(--or);}
+  button.btn:active{opacity:0.85;}
+
+  /* Flashcards */
+  .flash-zone{text-align:center; padding:10px 0;}
+  .flashcard{
+    background:linear-gradient(145deg,#fff,var(--creme));
+    border-radius:20px; box-shadow:var(--shadow); min-height:170px;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+    font-size:1.5rem; color:var(--prune-dark); cursor:pointer; position:relative;
+    border:1px solid var(--rose-deep);
+  }
+  .flashcard .hint{position:absolute; bottom:10px; font-size:0.65rem; color:var(--muted); font-style:italic;}
+  .flash-actions{display:flex; gap:10px; margin-top:14px;}
+  .flash-actions button{flex:1;}
+  .progress-track{height:6px; background:var(--rose); border-radius:4px; overflow:hidden; margin-bottom:10px;}
+  .progress-fill{height:100%; background:var(--or); transition:width .3s;}
+
+  table.conj{width:100%; border-collapse:collapse; font-size:0.92rem;}
+  table.conj td, table.conj th{padding:7px 6px; border-bottom:1px solid var(--rose);}
+  table.conj th{color:var(--prune); text-align:left; font-size:0.78rem; text-transform:uppercase;}
+  table.conj td.pron{color:var(--muted); width:40%;}
+  table.conj td.form{color:var(--prune-dark); font-weight:bold;}
+
+  select, textarea, input[type=text]{
+    width:100%; padding:10px; border-radius:12px; border:1px solid var(--rose-deep);
+    font-family:inherit; font-size:0.95rem; background:var(--creme); color:var(--text);
+  }
+  textarea{min-height:170px; resize:vertical;}
+
+  .word-chip{
+    display:inline-block; background:var(--creme); border:1px solid var(--rose-deep);
+    padding:7px 11px; margin:4px; border-radius:10px; cursor:pointer; font-size:0.95rem;
+  }
+  .word-chip.used{opacity:0.3; pointer-events:none;}
+  .built-sentence{min-height:46px; border-bottom:2px dashed var(--rose-deep); margin-bottom:14px; padding:6px 0; font-size:1.05rem; color:var(--prune-dark);}
+
+  .err-row{border-bottom:1px solid var(--rose); padding:10px 0;}
+  .err-wrong{color:var(--bad); text-decoration:line-through; font-size:0.9rem;}
+  .err-right{color:var(--ok); font-weight:bold;}
+
+  .day-row{
+    display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--rose);
+    font-size:0.88rem; cursor:pointer;
+  }
+  .day-row .num{
+    width:26px; height:26px; border-radius:50%; background:var(--rose); color:var(--prune);
+    display:flex; align-items:center; justify-content:center; font-size:0.72rem; flex-shrink:0;
+  }
+  .day-row.done .num{background:var(--ok); color:#fff;}
+  .day-row.today{background:var(--rose); border-radius:10px; padding-left:8px;}
+
+  .feedback{padding:10px 12px; border-radius:12px; margin-top:10px; font-size:0.9rem;}
+  .feedback.ok{background:#e7f0e9; color:var(--ok);}
+  .feedback.bad{background:#f7e8e7; color:var(--bad);}
+
+  .small{font-size:0.78rem; color:var(--muted);}
+  .center{text-align:center;}
+  .mb0{margin-bottom:0;}
+  .hidden{display:none !important;}
+  .toast{
+    position:fixed; top:16px; left:50%; transform:translateX(-50%);
+    background:var(--prune); color:#fff; padding:10px 18px; border-radius:999px;
+    font-size:0.85rem; z-index:100; box-shadow:var(--shadow);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>🌸 Mi Español Intensivo</h1>
+    <p>60 min/jour · Laura</p>
+  </header>
+
+  <div class="stat-row" id="statRow"></div>
+
+  <!-- ACCUEIL -->
+  <section id="tab-accueil">
+    <div class="card">
+      <h2 class="section-title"><span class="dot"></span>Aujourd'hui</h2>
+      <p id="todayTopic" class="mb0"></p>
+      <div style="margin-top:14px;" class="pill-row" id="blockRow"></div>
+    </div>
+    <div class="card">
+      <h2 class="section-title"><span class="dot"></span>Cartes à réviser</h2>
+      <div class="progress-track"><div class="progress-fill" id="dueFill" style="width:0%"></div></div>
+      <p class="small" id="dueText">—</p>
+      <button class="btn" onclick="goTab('cartes')">Réviser maintenant</button>
+    </div>
+    <div class="card">
+      <h2 class="section-title"><span class="dot"></span>Fautes à corriger en priorité</h2>
+      <p class="small">ser/estar · de/en · mucho/muchos · terminaisons verbales · encantado/encantada</p>
+      <button class="btn secondary" onclick="goTab('erreurs')">Revoir mes erreurs</button>
+    </div>
+  </section>
+
+  <!-- CARTES -->
+  <section id="tab-cartes" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Flashcards</h2>
+    <div class="pill-row" id="catFilter"></div>
+    <div class="pill-row">
+      <div class="pill" id="dirToggle" onclick="toggleDir()">ES → FR</div>
+      <div class="pill" onclick="restartDeck()">🔁 Relancer</div>
+    </div>
+    <div class="flash-zone">
+      <div class="progress-track"><div class="progress-fill" id="deckFill" style="width:0%"></div></div>
+      <p class="small" id="deckCount">0 / 0</p>
+      <div class="flashcard" id="flashcard" onclick="flipCard()">
+        <span id="flashFront">...</span>
+        <span class="hint">Appuie pour révéler</span>
+      </div>
+      <div class="flash-actions">
+        <button class="btn secondary" onclick="answerCard(false)">À revoir</button>
+        <button class="btn" onclick="answerCard(true)">Je sais ✓</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONJUGAISON -->
+  <section id="tab-conj" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Conjugueur</h2>
+    <select id="verbSelect" onchange="renderConjTable()"></select>
+    <div class="card" style="margin-top:14px;">
+      <table class="conj" id="conjTable"></table>
+    </div>
+    <div class="card">
+      <h2 class="section-title mb0"><span class="dot"></span>Entraînement</h2>
+      <p class="small" id="conjQuizPrompt">—</p>
+      <input type="text" id="conjAnswer" placeholder="écris la forme conjuguée...">
+      <div style="height:10px;"></div>
+      <button class="btn" onclick="checkConjAnswer()">Valider</button>
+      <div id="conjFeedback"></div>
+      <p class="small center" style="margin-top:10px;">Score : <span id="conjScore">0/0</span></p>
+    </div>
+  </section>
+
+  <!-- PHRASES -->
+  <section id="tab-phrases" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Construis la phrase</h2>
+    <p class="small" id="phraseTarget"></p>
+    <div class="card">
+      <div class="built-sentence" id="builtSentence"></div>
+      <div id="wordBank"></div>
+    </div>
+    <div class="pill-row">
+      <div class="pill" onclick="checkPhrase()">✓ Vérifier</div>
+      <div class="pill" onclick="resetPhrase()">↺ Effacer</div>
+      <div class="pill" onclick="nextPhrase()">Suivante →</div>
+    </div>
+    <div id="phraseFeedback"></div>
+  </section>
+
+  <!-- ERREURS -->
+  <section id="tab-erreurs" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Mes fautes fréquentes</h2>
+    <div class="card" id="errList"></div>
+    <div class="card">
+      <h2 class="section-title mb0"><span class="dot"></span>Quiz ciblé</h2>
+      <p class="small" id="errQuizPrompt">—</p>
+      <input type="text" id="errAnswer" placeholder="écris la bonne version...">
+      <div style="height:10px;"></div>
+      <button class="btn" onclick="checkErrAnswer()">Valider</button>
+      <div id="errFeedback"></div>
+    </div>
+  </section>
+
+  <!-- PROGRAMME -->
+  <section id="tab-programme" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Programme 30 jours</h2>
+    <div class="card" id="progList"></div>
+  </section>
+
+  <!-- CONVERSATION -->
+  <section id="tab-conversation" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Prompt pour ChatGPT (vocal)</h2>
+    <p class="small">Choisis un thème, copie le prompt, colle-le dans ChatGPT puis lance le mode vocal pour parler à l'oral.</p>
+    <div class="card">
+      <label class="small">Thème du jour</label>
+      <select id="dayThemeSelect"></select>
+      <div style="height:10px;"></div>
+      <label class="small">Durée visée</label>
+      <select id="durationSelect">
+        <option value="20">20 minutes (bloc conversation)</option>
+        <option value="60">60 minutes (séance complète)</option>
+      </select>
+      <div style="height:14px;"></div>
+      <button class="btn gold" onclick="generatePrompt()">Générer le prompt</button>
+    </div>
+    <div class="card hidden" id="promptCard">
+      <textarea id="promptOutput" readonly></textarea>
+      <div style="height:10px;"></div>
+      <button class="btn" onclick="copyPrompt()">📋 Copier le prompt</button>
+    </div>
+  </section>
+
+</div>
+
+<nav class="tabs">
+  <button class="active" onclick="goTab('accueil')"><span class="ico">🏠</span>Accueil</button>
+  <button onclick="goTab('cartes')"><span class="ico">🗂️</span>Cartes</button>
+  <button onclick="goTab('conj')"><span class="ico">🔤</span>Verbes</button>
+  <button onclick="goTab('phrases')"><span class="ico">🧩</span>Phrases</button>
+  <button onclick="goTab('erreurs')"><span class="ico">🎯</span>Erreurs</button>
+  <button onclick="goTab('programme')"><span class="ico">📅</span>30j</button>
+  <button onclick="goTab('conversation')"><span class="ico">💬</span>Parler</button>
+</nav>
+
+<script>
+/* ============ DONNÉES ============ */
+const VOCAB = {
+  salutations: [
+    ["Hola","Salut"],["Buenos días","Bonjour (le matin)"],["¿Qué tal?","Ça va ?"],
+    ["¿Cómo estás?","Comment vas-tu ?"],["Muy bien","Très bien"],["Gracias","Merci"],
+    ["Muchas gracias","Merci beaucoup"],["¿Y tú?","Et toi ?"],["Por favor","S'il te plaît"],
+    ["Perdona","Excuse-moi"],["Encantada","Enchantée"],["Encantada de conocerte","Enchantée de te rencontrer"],
+    ["Hasta luego","À plus tard"],["Hablamos luego","On se parle plus tard"],["Feliz cumpleaños","Joyeux anniversaire"]
+  ],
+  presentation: [
+    ["¿Cómo te llamas?","Comment t'appelles-tu ?"],["Me llamo Laura","Je m'appelle Laura"],
+    ["¿De dónde eres?","D'où viens-tu ?"],["Soy de Francia","Je viens de France"],
+    ["Vivo en Francia","Je vis en France"],["¿Cuántos años tienes?","Quel âge as-tu ?"],
+    ["Tengo treinta y ocho años","J'ai 38 ans"],["¿Tienes hijos?","As-tu des enfants ?"],
+    ["Tengo tres hijos","J'ai trois enfants"],["No tengo hijos","Je n'ai pas d'enfants"],
+    ["Pronto cumplo siete años","Je vais bientôt avoir sept ans"]
+  ],
+  quotidien: [
+    ["Tengo tiempo","J'ai du temps"],["No tengo tiempo","Je n'ai pas de temps"],
+    ["No tengo mucho tiempo hoy","Je n'ai pas beaucoup de temps aujourd'hui"],
+    ["Quiero aprender español","Je veux apprendre l'espagnol"],["Quiero hablar español","Je veux parler espagnol"],
+    ["Puedo practicar hoy","Je peux m'entraîner aujourd'hui"],["Puedo estudiar ahora","Je peux étudier maintenant"],
+    ["¿Cómo se dice... en español?","Comment dit-on... en espagnol ?"],["Quiero abrir las persianas","Je veux ouvrir les volets"],
+    ["Me encanta comer frutas y verduras","J'adore manger des fruits et des légumes"],
+    ["Me encanta bailar bajo la lluvia","J'adore danser sous la pluie"],["Escucho a mi mamá","J'écoute ma maman"],
+    ["No escucho a mi mamá","Je n'écoute pas ma maman"],["Hablo español","Je parle espagnol"],
+    ["Como frutas","Je mange des fruits"],["Comes verduras","Tu manges des légumes"],
+    ["Vivimos en Francia","Nous vivons en France"]
+  ]
+};
+
+const VERBS = {
+  ser:     {fr:"être",    forms:["soy","eres","es","somos","sois","son"]},
+  estar:   {fr:"être (état/lieu)", forms:["estoy","estás","está","estamos","estáis","están"]},
+  tener:   {fr:"avoir",   forms:["tengo","tienes","tiene","tenemos","tenéis","tienen"]},
+  vivir:   {fr:"vivre",   forms:["vivo","vives","vive","vivimos","vivís","viven"]},
+  hablar:  {fr:"parler",  forms:["hablo","hablas","habla","hablamos","habláis","hablan"]},
+  comer:   {fr:"manger",  forms:["como","comes","come","comemos","coméis","comen"]},
+  querer:  {fr:"vouloir / aimer", forms:["quiero","quieres","quiere","queremos","queréis","quieren"]},
+  poder:   {fr:"pouvoir", forms:["puedo","puedes","puede","podemos","podéis","pueden"]},
+  aprender:{fr:"apprendre", forms:["aprendo","aprendes","aprende","aprendemos","aprendéis","aprenden"]},
+  practicar:{fr:"pratiquer", forms:["practico","practicas","practica","practicamos","practicáis","practican"]},
+  estudiar:{fr:"étudier", forms:["estudio","estudias","estudia","estudiamos","estudiáis","estudian"]},
+  bailar:  {fr:"danser",  forms:["bailo","bailas","baila","bailamos","bailáis","bailan"]},
+  escuchar:{fr:"écouter", forms:["escucho","escuchas","escucha","escuchamos","escucháis","escuchan"]},
+  abrir:   {fr:"ouvrir",  forms:["abro","abres","abre","abrimos","abrís","abren"]},
+  conocer: {fr:"connaître", forms:["conozco","conoces","conoce","conocemos","conocéis","conocen"]},
+  cumplir: {fr:"atteindre un âge", forms:["cumplo","cumples","cumple","cumplimos","cumplís","cumplen"]}
+};
+const PRONOUNS = ["Yo","Tú","Él / Ella","Nosotros","Vosotros","Ellos / Ellas"];
+
+const ERRORS = [
+  ["Soy en Francia","Soy de Francia"],
+  ["Vivo de Francia","Vivo en Francia"],
+  ["Soy treinta y ocho años","Tengo treinta y ocho años"],
+  ["Tres ocho","Treinta y ocho"],
+  ["Encantado (pour toi, femme)","Encantada"],
+  ["Pardona","Perdona"],
+  ["No mucho tengo tiempo","No tengo mucho tiempo"],
+  ["Muchos tiempo","Mucho tiempo"],
+  ["Mi encanta","Me encanta"],
+  ["Hablas español (pour je)","Hablo español"],
+  ["Nosotros vivos","Nosotros vivimos"],
+  ["Quiero española","Quiero hablar español"]
+];
+
+const PROGRAM = [
+  "Salutations et présentation","Verbes réguliers au présent","Être : ser et estar","Avoir, vouloir et pouvoir",
+  "Nombres, âge et heures","Famille et entourage","Révision générale","Poser des questions","Les émotions",
+  "Décrire une personne","Les goûts et les préférences","La maison","Les activités quotidiennes","Révision et conversation",
+  "Les voyages","Le restaurant","Les achats","Les directions","Les rencontres amicales","Parler de son travail",
+  "Révision générale","Le futur proche","Introduction au passé","Raconter sa journée","Exprimer ses envies",
+  "Donner son avis","Les expressions espagnoles naturelles","Compréhension orale","Conversation immersive","Évaluation des acquis"
+];
+
+/* ============ ÉTAT / STOCKAGE ============ */
+const STORE_KEY = "esp_intensif_v1";
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return {cards:{}, daysDone:{}, conjScore:[0,0], todayISO: new Date().toISOString().slice(0,10)};
+}
+function saveState(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+}
+let state = loadState();
+
+function allCards(){
+  const list = [];
+  Object.keys(VOCAB).forEach(cat=>{
+    VOCAB[cat].forEach((pair,i)=>{
+      list.push({id:cat+"_"+i, cat, es:pair[0], fr:pair[1]});
+    });
+  });
+  return list;
+}
+const CARDS = allCards();
+const INTERVALS = [0,1,3,7,14,30];
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function addDays(iso,n){ const d=new Date(iso); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function cardState(id){
+  if(!state.cards[id]) state.cards[id] = {box:0, due: todayISO()};
+  return state.cards[id];
+}
+
+/* ============ NAVIGATION ============ */
+const TABS = ["accueil","cartes","conj","phrases","erreurs","programme","conversation"];
+function goTab(name){
+  TABS.forEach(t=>{
+    document.getElementById("tab-"+t).classList.toggle("hidden", t!==name);
+  });
+  const btns = document.querySelectorAll("nav.tabs button");
+  btns.forEach(b=>b.classList.remove("active"));
+  const idx = TABS.indexOf(name);
+  if(btns[idx]) btns[idx].classList.add("active");
+  if(name==="cartes") initDeck();
+  if(name==="conj") newConjQuestion();
+  if(name==="phrases") { if(!phraseState.words.length) nextPhrase(); }
+  if(name==="erreurs") newErrQuestion();
+  if(name==="programme") renderProgram();
+  if(name==="conversation") renderDaySelect();
+  renderStats();
+}
+
+/* ============ STATS / ACCUEIL ============ */
+function dueCount(){
+  const t = todayISO();
+  return CARDS.filter(c => cardState(c.id).due <= t).length;
+}
+function dayIndexCurrent(){
+  let i=0;
+  while(i<30 && state.daysDone[i]) i++;
+  return Math.min(i,29);
+}
+function renderStats(){
+  const due = dueCount();
+  const masteredCount = CARDS.filter(c=>cardState(c.id).box>=4).length;
+  const daysDoneCount = Object.keys(state.daysDone).length;
+  document.getElementById("statRow").innerHTML = `
+    <div class="stat"><div class="num">${due}</div><div class="lbl">à réviser</div></div>
+    <div class="stat"><div class="num">${masteredCount}/${CARDS.length}</div><div class="lbl">maîtrisés</div></div>
+    <div class="stat"><div class="num">${daysDoneCount}/30</div><div class="lbl">jours faits</div></div>
+  `;
+  const di = dayIndexCurrent();
+  document.getElementById("todayTopic").innerHTML = `<b>Jour ${di+1}</b> — ${PROGRAM[di]}`;
+  document.getElementById("blockRow").innerHTML = [
+    ["🔁","Révision","10 min"],["📖","Grammaire","15 min"],["🎧","Écoute","10 min"],
+    ["💬","Conversation","20 min"],["✅","Bilan","5 min"]
+  ].map(b=>`<div class="pill">${b[0]} ${b[1]} · ${b[2]}</div>`).join("");
+  document.getElementById("dueFill").style.width = Math.min(100, (due/CARDS.length)*100)+"%";
+  document.getElementById("dueText").textContent = due>0 ? due+" carte(s) t'attendent aujourd'hui." : "Aucune carte due — bravo, tu es à jour !";
+}
+
+/* ============ FLASHCARDS ============ */
+let deck = []; let deckPos = 0; let showingBack = false; let dir = "es-fr"; let activeCat = "all";
+
+function initDeck(){
+  renderCatFilter();
+  buildDeck();
+}
+function renderCatFilter(){
+  const cats = ["all",...Object.keys(VOCAB)];
+  const labels = {all:"Tout", salutations:"Salutations", presentation:"Se présenter", quotidien:"Quotidien"};
+  document.getElementById("catFilter").innerHTML = cats.map(c=>
+    `<div class="pill ${activeCat===c?'active':''}" onclick="setCat('${c}')">${labels[c]}</div>`
+  ).join("");
+}
+function setCat(c){ activeCat=c; renderCatFilter(); buildDeck(); }
+function buildDeck(){
+  const t = todayISO();
+  let pool = CARDS.filter(c => activeCat==="all" || c.cat===activeCat);
+  deck = pool.filter(c => cardState(c.id).due <= t);
+  if(deck.length===0) deck = pool.slice(0,10); // rien de dû -> petite révision libre
+  deck.sort(()=>Math.random()-0.5);
+  deckPos = 0; showingBack = false;
+  renderCard();
+}
+function restartDeck(){ buildDeck(); }
+function toggleDir(){
+  dir = dir==="es-fr" ? "fr-es" : "es-fr";
+  document.getElementById("dirToggle").textContent = dir==="es-fr" ? "ES → FR" : "FR → ES";
+  showingBack = false; renderCard();
+}
+function renderCard(){
+  document.getElementById("deckCount").textContent = `${Math.min(deckPos+1,deck.length)} / ${deck.length}`;
+  document.getElementById("deckFill").style.width = deck.length? ((deckPos)/deck.length*100)+"%":"0%";
+  if(deckPos>=deck.length){
+    document.getElementById("flashFront").textContent = "🎉 Série terminée !";
+    return;
+  }
+  const c = deck[deckPos];
+  const front = dir==="es-fr" ? c.es : c.fr;
+  const back = dir==="es-fr" ? c.fr : c.es;
+  document.getElementById("flashFront").textContent = showingBack ? back : front;
+}
+function flipCard(){ if(deckPos<deck.length){ showingBack=!showingBack; renderCard(); } }
+function answerCard(knew){
+  if(deckPos>=deck.length) return;
+  const c = deck[deckPos];
+  const cs = cardState(c.id);
+  if(knew){ cs.box = Math.min(cs.box+1,5); }
+  else { cs.box = 0; }
+  cs.due = addDays(todayISO(), INTERVALS[cs.box]);
+  saveState();
+  deckPos++; showingBack=false;
+  renderCard(); renderStats();
+}
+
+/* ============ CONJUGUEUR ============ */
+function renderVerbSelect(){
+  const sel = document.getElementById("verbSelect");
+  sel.innerHTML = Object.keys(VERBS).map(v=>`<option value="${v}">${v} — ${VERBS[v].fr}</option>`).join("");
+}
+function renderConjTable(){
+  const v = document.getElementById("verbSelect").value;
+  const data = VERBS[v];
+  let html = `<tr><th>Pronom</th><th>Forme</th></tr>`;
+  PRONOUNS.forEach((p,i)=>{
+    html += `<tr><td class="pron">${p}</td><td class="form">${data.forms[i]}</td></tr>`;
+  });
+  document.getElementById("conjTable").innerHTML = html;
+}
+let conjCurrent = null;
+function newConjQuestion(){
+  const verbs = Object.keys(VERBS);
+  const v = verbs[Math.floor(Math.random()*verbs.length)];
+  const pi = Math.floor(Math.random()*6);
+  conjCurrent = {v, pi};
+  document.getElementById("conjQuizPrompt").innerHTML =
+    `Conjugue <b>${v}</b> (${VERBS[v].fr}) avec <b>${PRONOUNS[pi]}</b>`;
+  document.getElementById("conjAnswer").value = "";
+  document.getElementById("conjFeedback").innerHTML = "";
+}
+function checkConjAnswer(){
+  const ans = document.getElementById("conjAnswer").value.trim().toLowerCase();
+  const correct = VERBS[conjCurrent.v].forms[conjCurrent.pi].toLowerCase();
+  const fb = document.getElementById("conjFeedback");
+  if(ans === correct){
+    fb.innerHTML = `<div class="feedback ok">✓ Correct !</div>`;
+    state.conjScore[0]++;
+  } else {
+    fb.innerHTML = `<div class="feedback bad">✗ La bonne réponse était : <b>${correct}</b></div>`;
+  }
+  state.conjScore[1]++;
+  document.getElementById("conjScore").textContent = state.conjScore[0]+"/"+state.conjScore[1];
+  saveState();
+  setTimeout(newConjQuestion, 1400);
+}
+
+/* ============ PHRASES ============ */
+const ALL_SENTENCES = VOCAB.quotidien.concat(VOCAB.presentation).map(p=>p[0]);
+let phraseState = {target:"", words:[], built:[]};
+function nextPhrase(){
+  const s = ALL_SENTENCES[Math.floor(Math.random()*ALL_SENTENCES.length)];
+  phraseState.target = s;
+  phraseState.words = s.replace(/[¿?]/g,"").split(" ").filter(Boolean);
+  phraseState.words = phraseState.words.map((w,i)=>({text:w, id:i, used:false}));
+  phraseState.words.sort(()=>Math.random()-0.5);
+  phraseState.built = [];
+  document.getElementById("phraseTarget").textContent = "Reconstitue : " +
+    (VOCAB.quotidien.concat(VOCAB.presentation).find(p=>p[0]===s)||["",""])[1];
+  document.getElementById("phraseFeedback").innerHTML = "";
+  renderPhraseUI();
+}
+function renderPhraseUI(){
+  document.getElementById("builtSentence").textContent = phraseState.built.map(w=>w.text).join(" ");
+  document.getElementById("wordBank").innerHTML = phraseState.words.map(w=>
+    `<span class="word-chip ${w.used?'used':''}" onclick="pickWord(${w.id})">${w.text}</span>`
+  ).join("");
+}
+function pickWord(id){
+  const w = phraseState.words.find(w=>w.id===id);
+  if(w.used) return;
+  w.used = true;
+  phraseState.built.push(w);
+  renderPhraseUI();
+}
+function resetPhrase(){
+  phraseState.words.forEach(w=>w.used=false);
+  phraseState.built = [];
+  renderPhraseUI();
+  document.getElementById("phraseFeedback").innerHTML = "";
+}
+function checkPhrase(){
+  const attempt = phraseState.built.map(w=>w.text).join(" ");
+  const fb = document.getElementById("phraseFeedback");
+  const normalize = s=>s.replace(/[¿?]/g,"").trim().toLowerCase();
+  if(normalize(attempt) === normalize(phraseState.target)){
+    fb.innerHTML = `<div class="feedback ok">✓ Parfait : ${phraseState.target}</div>`;
+  } else {
+    fb.innerHTML = `<div class="feedback bad">✗ La phrase correcte : <b>${phraseState.target}</b></div>`;
+  }
+}
+
+/* ============ ERREURS ============ */
+function renderErrList(){
+  document.getElementById("errList").innerHTML = ERRORS.map(e=>
+    `<div class="err-row"><span class="err-wrong">${e[0]}</span><br><span class="err-right">✓ ${e[1]}</span></div>`
+  ).join("");
+}
+let errCurrent = null;
+function newErrQuestion(){
+  errCurrent = ERRORS[Math.floor(Math.random()*ERRORS.length)];
+  document.getElementById("errQuizPrompt").innerHTML = `Corrige : <i>"${errCurrent[0]}"</i>`;
+  document.getElementById("errAnswer").value = "";
+  document.getElementById("errFeedback").innerHTML = "";
+}
+function checkErrAnswer(){
+  const ans = document.getElementById("errAnswer").value.trim().toLowerCase();
+  const correct = errCurrent[1].toLowerCase();
+  const fb = document.getElementById("errFeedback");
+  if(ans === correct){
+    fb.innerHTML = `<div class="feedback ok">✓ Correct !</div>`;
+  } else {
+    fb.innerHTML = `<div class="feedback bad">✗ Réponse attendue : <b>${errCurrent[1]}</b></div>`;
+  }
+  setTimeout(newErrQuestion, 1500);
+}
+
+/* ============ PROGRAMME ============ */
+function renderProgram(){
+  const di = dayIndexCurrent();
+  document.getElementById("progList").innerHTML = PROGRAM.map((topic,i)=>{
+    const done = !!state.daysDone[i];
+    const isToday = i===di;
+    return `<div class="day-row ${done?'done':''} ${isToday?'today':''}" onclick="toggleDay(${i})">
+      <div class="num">${done?'✓':i+1}</div>
+      <div>${topic}${isToday?' <span class="small">· aujourd\\'hui</span>':''}</div>
+    </div>`;
+  }).join("");
+}
+function toggleDay(i){
+  if(state.daysDone[i]) delete state.daysDone[i];
+  else state.daysDone[i] = true;
+  saveState(); renderProgram(); renderStats();
+}
+
+/* ============ CONVERSATION / PROMPT ============ */
+function renderDaySelect(){
+  const sel = document.getElementById("dayThemeSelect");
+  const di = dayIndexCurrent();
+  sel.innerHTML = PROGRAM.map((t,i)=>`<option value="${i}" ${i===di?'selected':''}>Jour ${i+1} — ${t}</option>`).join("");
+}
+function generatePrompt(){
+  const di = parseInt(document.getElementById("dayThemeSelect").value,10);
+  const theme = PROGRAM[di];
+  const duration = document.getElementById("durationSelect").value;
+  const known = CARDS.filter(c=>cardState(c.id).box>=2).map(c=>c.es).slice(0,25);
+  const verbsKnown = Object.keys(VERBS).join(", ");
+  const prompt =
+`Tu es mon professeur particulier d'espagnol (Espagne). On va faire une conversation ORALE : j'utilise le mode vocal de ChatGPT pour te parler et t'écouter.
+
+Mon niveau : francophone grande débutante (A0-A1), objectif B2 progressif.
+
+Règles à suivre strictement pendant toute la séance (${duration} minutes) :
+1. Pose-moi une seule question à la fois et attends ma réponse complète avant de continuer.
+2. Ne me donne jamais la solution tout de suite : donne-moi d'abord un indice, puis la correction si je n'y arrive pas.
+3. Corrige précisément chacune de mes erreurs de grammaire et de prononciation, phrase par phrase.
+4. Explique les règles de grammaire en français, jamais en espagnol.
+5. Si je bloque, décompose la phrase mot à mot.
+6. Fais-moi répéter à voix haute les structures que je rate.
+7. Réintroduis régulièrement le vocabulaire et les verbes déjà vus pour les ancrer.
+8. Ne propose jamais d'arrêter la séance avant la fin du temps prévu.
+9. Parle en espagnol simple adapté à mon niveau, sauf pour les explications de grammaire (en français).
+
+Thème du jour : ${theme}.
+
+Verbes que je connais déjà (présent de l'indicatif) : ${verbsKnown}.
+Quelques mots/phrases déjà vus : ${known.join(" / ")}.
+
+Mes fautes fréquentes à surveiller en priorité : confondre ser et estar, confondre de et en (origine vs lieu), accorder mucho/mucha/muchos/muchas avec le nom, les terminaisons verbales selon la personne, encantado/encantada selon mon genre, la négation (no devant le verbe).
+
+Commence la conversation en espagnol par une salutation simple, puis pose-moi une première question en lien avec le thème du jour.`;
+  document.getElementById("promptOutput").value = prompt;
+  document.getElementById("promptCard").classList.remove("hidden");
+}
+function copyPrompt(){
+  const ta = document.getElementById("promptOutput");
+  ta.focus(); ta.select();
+  let copied = false;
+  try{
+    navigator.clipboard.writeText(ta.value);
+    copied = true;
+  }catch(e){
+    try{ copied = document.execCommand('copy'); }catch(e2){}
+  }
+  showToast(copied ? "Prompt copié ✓" : "Sélectionne et copie manuellement");
+}
+function showToast(msg){
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 1800);
+}
+
+/* ============ INIT ============ */
+renderVerbSelect();
+renderConjTable();
+renderErrList();
+renderStats();
+</script>
+</body>
+</html>
