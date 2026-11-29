@@ -5,26 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Mi Español Intensivo</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#5c3344">
+<meta name="theme-color" content="#a8502f">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Español">
 <style>
   :root{
-    --rose: #f3dde0;
-    --rose-deep: #e8c3c9;
-    --prune: #5c3344;
-    --prune-dark: #3f2130;
-    --creme: #fdf8f3;
-    --or: #cba35c;
-    --or-light: #e8d2a3;
-    --text: #3f2130;
-    --muted: #8a7078;
-    --ok: #6f9b7a;
-    --bad: #c9726a;
+    --rose: #f6e4d4;
+    --rose-deep: #e8bfa0;
+    --prune: #a8502f;
+    --prune-dark: #7a3620;
+    --creme: #fdf8f0;
+    --or: #d9a441;
+    --or-light: #eccb8a;
+    --text: #4a2f22;
+    --muted: #8c7363;
+    --ok: #6f9b6e;
+    --bad: #c0504a;
     --radius: 18px;
-    --shadow: 0 8px 24px rgba(92,51,68,0.12);
+    --shadow: 0 8px 24px rgba(122,54,32,0.14);
   }
   *{box-sizing:border-box;}
   body{
@@ -620,7 +620,7 @@ function renderProgram(){
     const isToday = i===di;
     return `<div class="day-row ${done?'done':''} ${isToday?'today':''}" onclick="toggleDay(${i})">
       <div class="num">${done?'✓':i+1}</div>
-      <div>${topic}${isToday?' <span class="small">· aujourd\\'hui</span>':''}</div>
+      <div>${topic}${isToday?" <span class=\"small\">· aujourd'hui</span>":''}</div>
     </div>`;
   }).join("");
 }
