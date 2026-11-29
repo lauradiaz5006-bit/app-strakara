@@ -348,6 +348,32 @@ const VERBS = {
 };
 const PRONOUNS = ["Yo","Tú","Él / Ella","Nosotros","Vosotros","Ellos / Ellas"];
 
+const VERB_GROUP = {
+  hablar:'AR', practicar:'AR', estudiar:'AR', bailar:'AR', escuchar:'AR', abrir:'IR',
+  comer:'ER', aprender:'ER', cumplir:'IR', vivir:'IR',
+  ser:'irr', estar:'irr', tener:'irr', querer:'irr', poder:'irr', conocer:'irr'
+};
+const IRREGULAR_NOTES = {
+  ser: "Ser est totalement irrégulier : soy, eres, es, somos, sois, son — ça ne suit aucune règle, à apprendre par cœur.",
+  estar: "Estar est irrégulier seulement au « yo » (estoy), ensuite il suit les terminaisons -AR classiques : estás, está, estamos, estáis, están.",
+  tener: "Tener : irrégulier au « yo » (tengo), puis diphtongue e→ie (tienes, tiene, tienen) — sauf nosotros/vosotros qui restent réguliers (tenemos, tenéis).",
+  querer: "Querer change e→ie (quiero, quieres, quiere, quieren) — sauf nosotros/vosotros qui gardent le e (queremos, queréis).",
+  poder: "Poder change o→ue (puedo, puedes, puede, pueden) — sauf nosotros/vosotros qui gardent le o (podemos, podéis).",
+  conocer: "Conocer est irrégulier seulement au « yo » (conozco, avec un z) — le reste suit les terminaisons -ER classiques."
+};
+const ENDINGS = { AR:['o','as','a','amos','áis','an'], ER:['o','es','e','emos','éis','en'], IR:['o','es','e','imos','ís','en'] };
+
+function explainConj(verb, pi){
+  const group = VERB_GROUP[verb];
+  if(group==='irr'){
+    return `<p class="small" style="margin:6px 0 2px;">📖 ${IRREGULAR_NOTES[verb]}</p>`;
+  }
+  const radical = verb.slice(0,-2);
+  const end = ENDINGS[group];
+  return `<p class="small" style="margin:6px 0 2px;">📖 Verbe régulier en <b>-${group.toLowerCase()}</b> : on enlève « -${group.toLowerCase()} » et on ajoute la terminaison de la personne.</p>
+  <p class="small" style="margin:2px 0 0;">🧠 Pense-bête -${group} : ${end.join(' / ')} → ici <b>${PRONOUNS[pi]}</b> = <b>${radical}${end[pi]}</b></p>`;
+}
+
 const ERRORS = [
   ["Soy en Francia","Soy de Francia"],
   ["Vivo de Francia","Vivo en Francia"],
@@ -536,16 +562,19 @@ function checkConjAnswer(){
   const ans = document.getElementById("conjAnswer").value.trim().toLowerCase();
   const correct = VERBS[conjCurrent.v].forms[conjCurrent.pi].toLowerCase();
   const fb = document.getElementById("conjFeedback");
+  let delay = 1400;
   if(ans === correct){
     fb.innerHTML = `<div class="feedback ok">✓ Correct !</div>`;
     state.conjScore[0]++;
   } else {
-    fb.innerHTML = `<div class="feedback bad">✗ La bonne réponse était : <b>${correct}</b></div>`;
+    fb.innerHTML = `<div class="feedback bad">✗ La bonne réponse était : <b>${correct}</b></div>` +
+      explainConj(conjCurrent.v, conjCurrent.pi);
+    delay = 5500;
   }
   state.conjScore[1]++;
   document.getElementById("conjScore").textContent = state.conjScore[0]+"/"+state.conjScore[1];
   saveState();
-  setTimeout(newConjQuestion, 1400);
+  setTimeout(newConjQuestion, delay);
 }
 
 /* ============ PHRASES ============ */
