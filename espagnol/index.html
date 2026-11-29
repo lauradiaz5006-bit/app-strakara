@@ -104,6 +104,9 @@
   .flashcard .hint{position:absolute; bottom:10px; font-size:0.65rem; color:var(--muted); font-style:italic;}
   .flash-actions{display:flex; gap:10px; margin-top:14px;}
   .flash-actions button{flex:1;}
+  .flash-actions.srs4{gap:6px;}
+  .flash-actions.srs4 button{padding:10px 2px; font-size:0.72rem; line-height:1.25; letter-spacing:0; text-transform:none;}
+  .flash-actions small{font-size:0.62rem; opacity:0.8;}
   .progress-track{height:6px; background:var(--rose); border-radius:4px; overflow:hidden; margin-bottom:10px;}
   .progress-fill{height:100%; background:var(--or); transition:width .3s;}
 
@@ -164,6 +167,7 @@
   </header>
 
   <div class="stat-row" id="statRow"></div>
+  <div class="pill-row" style="justify-content:center;"><div class="pill" id="autoToggle" onclick="toggleAuto()">🔊 Lecture auto : oui</div></div>
 
   <!-- ACCUEIL -->
   <section id="tab-accueil">
@@ -192,6 +196,7 @@
     <div class="pill-row">
       <div class="pill" id="dirToggle" onclick="toggleDir()">ES → FR</div>
       <div class="pill" onclick="restartDeck()">🔁 Relancer</div>
+      <div class="pill" onclick="lireCarte()">🔊 Écouter</div>
     </div>
     <div class="flash-zone">
       <div class="progress-track"><div class="progress-fill" id="deckFill" style="width:0%"></div></div>
@@ -200,10 +205,13 @@
         <span id="flashFront">...</span>
         <span class="hint">Appuie pour révéler</span>
       </div>
-      <div class="flash-actions">
-        <button class="btn secondary" onclick="answerCard(false)">À revoir</button>
-        <button class="btn" onclick="answerCard(true)">Je sais ✓</button>
+      <div class="flash-actions srs4 hidden" id="flashActions">
+        <button class="btn secondary" id="fa0" onclick="answerCard(0)">Encore</button>
+        <button class="btn secondary" id="fa1" onclick="answerCard(1)">Difficile</button>
+        <button class="btn" id="fa2" onclick="answerCard(2)">Bien</button>
+        <button class="btn secondary" id="fa3" onclick="answerCard(3)">Facile</button>
       </div>
+      <p class="small center" id="flashHelp" style="margin-top:10px;">Appuie sur la carte pour voir la réponse, puis dis si c'était facile.</p>
     </div>
   </section>
 
@@ -295,6 +303,7 @@
     <div class="pill-row">
       <div class="pill" onclick="checkPhrase()">✓ Vérifier</div>
       <div class="pill" onclick="resetPhrase()">↺ Effacer</div>
+      <div class="pill" onclick="lirePhraseCible()">🔊 Écouter</div>
       <div class="pill" onclick="nextPhrase()">Suivante →</div>
     </div>
     <div id="phraseFeedback"></div>
@@ -529,6 +538,7 @@ function saveState(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
 }
 let state = loadState();
+setTimeout(()=>{ try{ majAutoToggle(); }catch(e){} },0);
 
 function allCards(){
   const list = [];
@@ -547,6 +557,81 @@ function cardState(id){
   if(!state.cards[id]) state.cards[id] = {box:0, due: todayISO()};
   return state.cards[id];
 }
+
+/* ============ RÉPÉTITION ESPACÉE (type SM-2) ============ */
+/* state.srs[clé] = {ease, interval (jours), last, due, reps, lapses}
+   clés : "c:<id>" cartes · "v:<verbe>|<pers>" verbes · "p:<n>" phrases à compléter · "s:<phrase>" phrases à construire */
+const SRS_LABELS = ["Encore","Difficile","Bien","Facile"];
+const NEW_PAR_JOUR = 15;
+let srsPending = null;
+function srsGet(key){
+  state.srs = state.srs || {};
+  let s = state.srs[key];
+  if(!s){
+    s = {ease:2.5, interval:0, last:null, due:todayISO(), reps:0, lapses:0};
+    if(key.indexOf("c:")===0){ /* reprise de l'ancien système (boîtes) */
+      const old = state.cards && state.cards[key.slice(2)];
+      if(old && old.box>0){ s.interval = INTERVALS[old.box]; s.due = old.due; s.last = todayISO(); s.reps = old.box; }
+    }
+  }
+  return s;
+}
+function srsCompute(s, g){
+  let ease = s.ease, lapses = s.lapses||0, prev = Math.max(1, s.interval), interval;
+  if(g===0){ interval = 1; ease = Math.max(1.3, ease-0.2); lapses++; }
+  else {
+    if(g===1){ interval = Math.max(1, Math.round(prev*1.2)); ease = Math.max(1.3, ease-0.15); }
+    else if(g===2){ interval = Math.max(prev+1, Math.round(prev*ease)); }
+    else { interval = s.interval<1 ? 4 : Math.max(prev+2, Math.round(prev*ease*1.3)); ease = Math.min(3.0, ease+0.15); }
+    if(lapses>0 && g>=2){ interval = Math.max(2, Math.round(interval/(1+0.25*lapses))); lapses--; }  /* mot souvent raté : revient plus vite */
+  }
+  return {interval, ease, lapses};
+}
+function srsGrade(key, g){
+  const s = srsGet(key), n = srsCompute(s, g);
+  state.srs[key] = s;
+  s.interval = n.interval; s.ease = n.ease; s.lapses = n.lapses;
+  s.reps = g===0 ? 0 : s.reps+1;
+  s.last = todayISO(); s.due = addDays(s.last, s.interval);
+}
+function srsLabelJ(j){ return j<=1 ? "1 j" : j<30 ? j+" j" : Math.round(j/30)+" mois"; }
+/* choisit la prochaine clé : échues d'abord, les plus ratées et les plus en retard en priorité */
+function srsPickKey(keys, exclude){
+  const t = todayISO(), cand = [];
+  keys.forEach(k=>{
+    if(k===exclude) return;
+    const s = srsGet(k);
+    if(s.due<=t){
+      const retard = Math.round((new Date(t)-new Date(s.due))/864e5);
+      cand.push({k, p:(s.lapses||0)*2 + Math.min(retard,10)*0.3 + (s.reps?0:0.8) + Math.random()*1.5});
+    }
+  });
+  if(cand.length){ cand.sort((a,b)=>b.p-a.p); return cand[0].k; }
+  const rest = keys.filter(k=>k!==exclude).sort((a,b)=>srsGet(a).due<srsGet(b).due?-1:1).slice(0,5);
+  return rest[Math.floor(Math.random()*rest.length)] || keys[0];
+}
+function srsNextHtml(key, ok, label, fn){
+  srsPending = {key, fn};
+  if(!ok){ srsGrade(key,0); return `<button class="btn" style="margin-top:10px;" onclick="srsPick(0)">${label}</button>`; }
+  const s = srsGet(key);
+  return `<p class="small" style="margin-top:10px;">C'était comment ? <i>(ça règle quand ça reviendra)</i></p><div class="flash-actions srs4">` +
+    [1,2,3].map(g=>`<button class="btn ${g===2?'':'secondary'}" onclick="srsPick(${g})">${SRS_LABELS[g]}<br><small>${srsLabelJ(srsCompute(s,g).interval)}</small></button>`).join("") + `</div>`;
+}
+function srsPick(g){
+  const p = srsPending; if(!p) return;
+  srsPending = null;
+  if(g>0) srsGrade(p.key, g);
+  saveState(); window[p.fn]();
+}
+/* ============ AUDIO ============ */
+function autoOn(){ return state.autoAudio !== false; }
+function parler(txt){ if(autoOn()) lirePhrase(txt); }
+function majAutoToggle(){ const e = document.getElementById("autoToggle"); if(e) e.textContent = "🔊 Lecture auto : " + (autoOn()?"oui":"non"); }
+function toggleAuto(){ state.autoAudio = !autoOn(); saveState(); majAutoToggle(); if(autoOn()) lirePhrase("Hola"); }
+const PRON_ES = ["yo","tú","él","nosotros","vosotros","ellos"];
+function lireForme(v, i){ const f = VERBS[v].forms[i]; lirePhrase(f.indexOf(" ")>0 ? f : PRON_ES[i]+" "+f); }
+function lireCarte(){ if(deckPos<deck.length) lirePhrase(deck[deckPos].es); }
+function lirePhraseCible(){ if(phraseState.target) lirePhrase(phraseState.target.replace(/[¿?]/g,"")); }
 
 /* ============ NAVIGATION ============ */
 const TABS = ["accueil","cartes","conj","phrases","completer","petits","erreurs","programme","conversation"];
@@ -572,7 +657,9 @@ function goTab(name){
 /* ============ STATS / ACCUEIL ============ */
 function dueCount(){
   const t = todayISO();
-  return CARDS.filter(c => cardState(c.id).due <= t).length;
+  const due = CARDS.filter(c => srsGet("c:"+c.id).due <= t);
+  const neuves = due.filter(c=>{ const s = srsGet("c:"+c.id); return !(s.reps||s.lapses||s.last); }).length;
+  return due.length - neuves + Math.min(neuves, NEW_PAR_JOUR);
 }
 function dayIndexCurrent(){
   let i=0;
@@ -581,7 +668,7 @@ function dayIndexCurrent(){
 }
 function renderStats(){
   const due = dueCount();
-  const masteredCount = CARDS.filter(c=>cardState(c.id).box>=4).length;
+  const masteredCount = CARDS.filter(c=>srsGet("c:"+c.id).interval>=21).length;
   const daysDoneCount = Object.keys(state.daysDone).length;
   document.getElementById("statRow").innerHTML = `
     <div class="stat"><div class="num">${due}</div><div class="lbl">à réviser</div></div>
@@ -616,11 +703,17 @@ function setCat(c){ activeCat=c; renderCatFilter(); buildDeck(); }
 function buildDeck(){
   const t = todayISO();
   let pool = CARDS.filter(c => activeCat==="all" || c.cat===activeCat);
-  deck = pool.filter(c => cardState(c.id).due <= t);
-  if(deck.length===0) deck = pool.slice(0,10); // rien de dû -> petite révision libre
-  deck.sort(()=>Math.random()-0.5);
+  deck = cardQueue(pool);
+  if(deck.length===0) deck = pool.slice().sort((a,b)=>srsGet("c:"+a.id).due<srsGet("c:"+b.id).due?-1:1).slice(0,10); // rien d'échu -> petite révision libre
   deckPos = 0; showingBack = false;
   renderCard();
+}
+function cardQueue(pool){
+  const t = todayISO(), vues = [], neuves = [];
+  pool.forEach(c=>{ const s = srsGet("c:"+c.id); if(s.due<=t) (s.reps||s.lapses||s.last ? vues : neuves).push({c, s}); });
+  vues.sort((a,b)=>(b.s.lapses||0)-(a.s.lapses||0) || (a.s.due<b.s.due?-1:a.s.due>b.s.due?1:0));
+  neuves.sort(()=>Math.random()-0.5);
+  return vues.map(x=>x.c).concat(neuves.slice(0, NEW_PAR_JOUR).map(x=>x.c));
 }
 function restartDeck(){ buildDeck(); }
 function toggleDir(){
@@ -633,21 +726,33 @@ function renderCard(){
   document.getElementById("deckFill").style.width = deck.length? ((deckPos)/deck.length*100)+"%":"0%";
   if(deckPos>=deck.length){
     document.getElementById("flashFront").textContent = "🎉 Série terminée !";
+    document.getElementById("flashActions").classList.add("hidden");
     return;
   }
   const c = deck[deckPos];
   const front = dir==="es-fr" ? c.es : c.fr;
   const back = dir==="es-fr" ? c.fr : c.es;
   document.getElementById("flashFront").textContent = showingBack ? back : front;
+  const acts = document.getElementById("flashActions");
+  acts.classList.toggle("hidden", !showingBack);
+  document.getElementById("flashHelp").classList.toggle("hidden", showingBack);
+  if(showingBack){
+    const s = srsGet("c:"+c.id);
+    [0,1,2,3].forEach(g=>{ document.getElementById("fa"+g).innerHTML = SRS_LABELS[g] + "<br><small>" + srsLabelJ(srsCompute(s,g).interval) + "</small>"; });
+  }
 }
-function flipCard(){ if(deckPos<deck.length){ showingBack=!showingBack; renderCard(); } }
-function answerCard(knew){
-  if(deckPos>=deck.length) return;
+function flipCard(){
+  if(deckPos<deck.length){
+    showingBack=!showingBack; renderCard();
+    if(showingBack) parler(deck[deckPos].es);
+  }
+}
+function answerCard(g){
+  if(deckPos>=deck.length || !showingBack) return;
   const c = deck[deckPos];
-  const cs = cardState(c.id);
-  if(knew){ cs.box = Math.min(cs.box+1,5); }
-  else { cs.box = 0; }
-  cs.due = addDays(todayISO(), INTERVALS[cs.box]);
+  srsGrade("c:"+c.id, g);
+  const cs = cardState(c.id); cs.box = Math.min(5, Math.round(srsGet("c:"+c.id).interval/6)); cs.due = srsGet("c:"+c.id).due;  /* compat. ancien format */
+  if(g===0) deck.push(c);   /* "Encore" : la carte revient dans la série */
   saveState();
   deckPos++; showingBack=false;
   renderCard(); renderStats();
@@ -663,7 +768,7 @@ function renderConjTable(){
   const data = VERBS[v];
   let html = `<tr><th>Pronom</th><th>Forme</th></tr>`;
   PRONOUNS.forEach((p,i)=>{
-    html += `<tr><td class="pron">${p}</td><td class="form">${data.forms[i]}</td></tr>`;
+    html += `<tr><td class="pron">${p}</td><td class="form">${data.forms[i]} <span style="cursor:pointer;" onclick="lireForme('${v}',${i})">🔊</span></td></tr>`;
   });
   document.getElementById("conjTable").innerHTML = html;
 }
@@ -677,15 +782,9 @@ function startConjSerie(){
 function newConjQuestion(){
   if(conjSerie.n >= CONJ_SERIE){ showConjBilan(); return; }
   const verbs = Object.keys(VERBS);
-  let v, pi;
-  const faibles = Object.keys(state.conjFaible||{}).filter(k=>state.conjFaible[k]>0);
-  if(faibles.length && Math.random() < 0.4){   /* 4 fois sur 10 : une forme que tu as ratée avant */
-    const k = faibles[Math.floor(Math.random()*faibles.length)].split("|");
-    v = k[0]; pi = +k[1];
-  } else {
-    v = verbs[Math.floor(Math.random()*verbs.length)];
-    pi = Math.floor(Math.random()*6);
-  }
+  const keys = []; Object.keys(VERBS).forEach(x=>{ for(let k=0;k<6;k++) keys.push("v:"+x+"|"+k); });
+  const choix = srsPickKey(keys, conjCurrent ? "v:"+conjCurrent.v+"|"+conjCurrent.pi : null).slice(2).split("|");
+  const v = choix[0], pi = +choix[1];
   conjCurrent = {v, pi};
   document.getElementById("conjQuizPrompt").innerHTML =
     `Conjugue <b>${v}</b> (${VERBS[v].fr}) avec <b>${PRONOUNS[pi]}</b>`;
@@ -731,7 +830,10 @@ function checkConjAnswer(){
     fb.innerHTML = `<div class="feedback bad">✗ La bonne réponse était : <b>${correct}</b></div>` +
       explainConj(conjCurrent.v, conjCurrent.pi);
   }
-  fb.innerHTML += `<button class="btn" style="margin-top:10px;" onclick="newConjQuestion()">${conjSerie.n+1>=CONJ_SERIE ? "Voir mon bilan →" : "Suivant →"}</button>`;
+  const okC = plat(ans) === plat(correct);
+  fb.innerHTML += `<button class="btn secondary" style="margin-top:10px;" onclick="lireForme('${conjCurrent.v}',${conjCurrent.pi})">🔊 Écouter</button>` +
+    srsNextHtml("v:"+conjCurrent.v+"|"+conjCurrent.pi, okC, conjSerie.n+1>=CONJ_SERIE ? "Voir mon bilan →" : "Suivant →", "newConjQuestion");
+  parler(VERBS[conjCurrent.v].forms[conjCurrent.pi].indexOf(" ")>0 ? correct : PRON_ES[conjCurrent.pi]+" "+correct);
   document.getElementById("conjAnswer").disabled = true;
   document.getElementById("conjValidateBtn").classList.add("hidden");
   state.conjScore[1]++;
@@ -852,12 +954,7 @@ function startCompSerie(){
 }
 function newComp(){
   if(compSerie.n >= COMP_SERIE){ showCompBilan(); return; }
-  state.compFaible = state.compFaible || {};
-  const faibles = Object.keys(state.compFaible).filter(k=>state.compFaible[k]>0);
-  let i;
-  if(faibles.length && Math.random() < 0.4){ i = +faibles[Math.floor(Math.random()*faibles.length)]; }
-  else { i = Math.floor(Math.random()*COMP_PHRASES.length); }
-  if(compCur && COMP_PHRASES.length>1 && i === compCur.i) i = (i+1) % COMP_PHRASES.length;
+  const i = +srsPickKey(COMP_PHRASES.map((_,k)=>"p:"+k), compCur ? "p:"+compCur.i : null).slice(2);
   const [es, fr, v, pi] = COMP_PHRASES[i];
   compCur = {i, es, fr, v, pi};
   document.getElementById("compFr").textContent = fr;
@@ -891,7 +988,8 @@ function checkComp(){
     ? `<div class="feedback ok">✓ Correct !${noteAccent(ans, correct)}<div class="small" style="margin-top:4px;">${complete}</div></div>`
     : `<div class="feedback bad">✗ La bonne forme : <b>${correct}</b><div class="small" style="margin-top:4px;">${complete}</div></div>` + explainConj(compCur.v, compCur.pi);
   fb.innerHTML += `<button class="btn secondary" style="margin-top:10px;margin-right:8px;" onclick="lirePhrase(${JSON.stringify(complete).replace(/"/g,'&quot;')})">🔊 Écouter</button>` +
-    `<button class="btn" style="margin-top:10px;" onclick="newComp()">${compSerie.n+1>=COMP_SERIE ? "Voir mon bilan →" : "Suivant →"}</button>`;
+    srsNextHtml("p:"+compCur.i, ok, compSerie.n+1>=COMP_SERIE ? "Voir mon bilan →" : "Suivant →", "newComp");
+  parler(complete);
   inp.disabled = true;
   document.getElementById("compValidateBtn").classList.add("hidden");
   compSerie.n++;
@@ -1069,8 +1167,8 @@ function renderPmStats(){
 const ALL_SENTENCES = VOCAB.quotidien.concat(VOCAB.presentation).map(p=>p[0]);
 let phraseState = {target:"", words:[], built:[]};
 function nextPhrase(){
-  const s = ALL_SENTENCES[Math.floor(Math.random()*ALL_SENTENCES.length)];
-  phraseState.target = s;
+  const s = srsPickKey(ALL_SENTENCES.map(x=>"s:"+x), phraseState.target ? "s:"+phraseState.target : null).slice(2);
+  phraseState.target = s; phraseState.graded = false;
   phraseState.words = s.replace(/[¿?]/g,"").split(" ").filter(Boolean);
   phraseState.words = phraseState.words.map((w,i)=>({text:w, id:i, used:false}));
   phraseState.words.sort(()=>Math.random()-0.5);
@@ -1103,11 +1201,13 @@ function checkPhrase(){
   const attempt = phraseState.built.map(w=>w.text).join(" ");
   const fb = document.getElementById("phraseFeedback");
   const normalize = s=>s.replace(/[¿?]/g,"").trim().toLowerCase();
-  if(normalize(attempt) === normalize(phraseState.target)){
-    fb.innerHTML = `<div class="feedback ok">✓ Parfait : ${phraseState.target}</div>`;
-  } else {
-    fb.innerHTML = `<div class="feedback bad">✗ La phrase correcte : <b>${phraseState.target}</b></div>`;
-  }
+  const ok = normalize(attempt) === normalize(phraseState.target);
+  const suite = phraseState.graded ? `<button class="btn" style="margin-top:10px;" onclick="nextPhrase()">Suivante →</button>`
+              : srsNextHtml("s:"+phraseState.target, ok, "Suivante →", "nextPhrase");
+  if(!ok) phraseState.graded = true;
+  fb.innerHTML = (ok ? `<div class="feedback ok">✓ Parfait : ${phraseState.target}</div>` : `<div class="feedback bad">✗ La phrase correcte : <b>${phraseState.target}</b></div>`) + suite;
+  saveState();
+  parler(phraseState.target.replace(/[¿?]/g,""));
 }
 
 /* ============ ERREURS ============ */
