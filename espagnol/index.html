@@ -104,6 +104,12 @@
   .flashcard .hint{position:absolute; bottom:10px; font-size:0.65rem; color:var(--muted); font-style:italic;}
   .flash-actions{display:flex; gap:10px; margin-top:14px;}
   .flash-actions button{flex:1;}
+  .mic{display:none !important;}
+  body.sr-ok .mic{display:inline-block !important;}
+  .mic-out{font-size:0.88rem; margin-top:8px;}
+  .mic-out .w-ok{color:var(--ok); font-weight:600;} .mic-out .w-ko{color:var(--bad); font-weight:600; text-decoration:underline;}
+  .gauge{margin-bottom:12px;} .gauge .row{display:flex; justify-content:space-between; font-size:0.85rem;} .gauge .row b{color:var(--prune-dark);}
+  .gauge .sub{font-size:0.68rem; color:var(--muted);}
   .flash-actions.srs4{gap:6px;}
   .flash-actions.srs4 button{padding:10px 2px; font-size:0.72rem; line-height:1.25; letter-spacing:0; text-transform:none;}
   .flash-actions small{font-size:0.62rem; opacity:0.8;}
@@ -172,6 +178,10 @@
   <!-- ACCUEIL -->
   <section id="tab-accueil">
     <div class="card">
+      <h2 class="section-title"><span class="dot"></span>Mes compétences</h2>
+      <div id="gauges">—</div>
+    </div>
+    <div class="card">
       <h2 class="section-title"><span class="dot"></span>Aujourd'hui</h2>
       <p id="todayTopic" class="mb0"></p>
       <div style="margin-top:14px;" class="pill-row" id="blockRow"></div>
@@ -197,6 +207,7 @@
       <div class="pill" id="dirToggle" onclick="toggleDir()">ES → FR</div>
       <div class="pill" onclick="restartDeck()">🔁 Relancer</div>
       <div class="pill" onclick="lireCarte()">🔊 Écouter</div>
+      <div class="pill mic" onclick="repeterCarte()">🎤 Répéter</div>
     </div>
     <div class="flash-zone">
       <div class="progress-track"><div class="progress-fill" id="deckFill" style="width:0%"></div></div>
@@ -211,6 +222,7 @@
         <button class="btn" id="fa2" onclick="answerCard(2)">Bien</button>
         <button class="btn secondary" id="fa3" onclick="answerCard(3)">Facile</button>
       </div>
+      <div class="mic-out" id="micCard"></div>
       <p class="small center" id="flashHelp" style="margin-top:10px;">Appuie sur la carte pour voir la réponse, puis dis si c'était facile.</p>
     </div>
   </section>
@@ -221,6 +233,7 @@
     <select id="verbSelect" onchange="renderConjTable()"></select>
     <div class="card" style="margin-top:14px;">
       <table class="conj" id="conjTable"></table>
+      <div class="mic-out" id="micConjTable"></div>
     </div>
     <div class="card">
       <h2 class="section-title mb0"><span class="dot"></span>Entraînement</h2>
@@ -229,6 +242,7 @@
       <div style="height:10px;"></div>
       <button class="btn" id="conjValidateBtn" onclick="checkConjAnswer()">Valider</button>
       <div id="conjFeedback"></div>
+      <div class="mic-out" id="micConj"></div>
       <p class="small center" style="margin-top:10px;"><span id="conjProgress"></span> · Score de la série : <span id="conjScore">0/0</span></p>
       <p class="small center" id="conjTotal"></p>
     </div>
@@ -304,9 +318,11 @@
       <div class="pill" onclick="checkPhrase()">✓ Vérifier</div>
       <div class="pill" onclick="resetPhrase()">↺ Effacer</div>
       <div class="pill" onclick="lirePhraseCible()">🔊 Écouter</div>
+      <div class="pill mic" onclick="repeter(phraseState.target,'micPhrase')">🎤 Répéter</div>
       <div class="pill" onclick="nextPhrase()">Suivante →</div>
     </div>
     <div id="phraseFeedback"></div>
+    <div class="mic-out" id="micPhrase"></div>
   </section>
 
   <!-- ERREURS -->
@@ -633,6 +649,96 @@ function lireForme(v, i){ const f = VERBS[v].forms[i]; lirePhrase(f.indexOf(" ")
 function lireCarte(){ if(deckPos<deck.length) lirePhrase(deck[deckPos].es); }
 function lirePhraseCible(){ if(phraseState.target) lirePhrase(phraseState.target.replace(/[¿?]/g,"")); }
 
+/* ============ RECONNAISSANCE VOCALE (prononciation) ============ */
+const SR_API = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(SR_API) document.body.classList.add("sr-ok");
+let srEnCours = null;
+function lev(a,b){
+  const m=a.length, n=b.length; if(!m) return n; if(!n) return m;
+  let prev = Array.from({length:n+1},(_,i)=>i);
+  for(let i=1;i<=m;i++){ const cur=[i]; for(let j=1;j<=n;j++){ cur[j]=Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a[i-1]===b[j-1]?0:1)); } prev=cur; }
+  return prev[n];
+}
+function texteAttendu(t){ return t.split(" / ")[0].replace(/\.{3}|…/g," ").replace(/\s+/g," ").trim(); }
+function evaluerOral(attendu, entendu){
+  const A = plat(attendu), H = plat(entendu);
+  const ratio = 1 - lev(A,H)/Math.max(A.length,H.length,1);
+  const mA = A.split(" "), mH = H.split(" ");
+  const motsOk = mA.map(w=>mH.indexOf(w)>=0);
+  const part = motsOk.filter(Boolean).length / mA.length;
+  const niveau = (A===H) ? 2 : (ratio>=0.7 || part>=0.7) ? 1 : 0;
+  return {niveau, ratio, motsOk, mA};
+}
+function noterProno(niveau){
+  state.prono = state.prono || {hist:[], n:0};
+  state.prono.hist.push(niveau===2 ? 1 : niveau===1 ? 0.5 : 0);
+  if(state.prono.hist.length>30) state.prono.hist.shift();
+  state.prono.n++;
+  saveState();
+}
+function repeter(texte, outId){
+  const out = document.getElementById(outId); if(!out) return;
+  if(!SR_API){ out.innerHTML = ""; return; }
+  const attendu = texteAttendu(texte).replace(/[¿?¡!]/g,"");
+  if(srEnCours){ try{ srEnCours.abort(); }catch(e){} srEnCours = null; }
+  try{ speechSynthesis.cancel(); }catch(e){}
+  let rec;
+  try{ rec = new SR_API(); }catch(e){ out.innerHTML = `<div class="feedback bad">Le micro n'est pas disponible ici.</div>`; return; }
+  rec.lang = "es-ES"; rec.interimResults = false; rec.maxAlternatives = 3; rec.continuous = false;
+  srEnCours = rec;
+  let fini = false;
+  out.innerHTML = `<div class="feedback" style="background:#f6efe9;color:var(--prune-dark);">🎤 Je t'écoute… dis : <b>${attendu}</b></div>`;
+  rec.onresult = ev=>{
+    fini = true;
+    const alts = Array.from(ev.results[0]).map(a=>a.transcript);
+    let best = alts[0], bestR = -1;
+    alts.forEach(t=>{ const r = evaluerOral(attendu,t).ratio; if(r>bestR){ bestR = r; best = t; } });
+    const e = evaluerOral(attendu, best);
+    const mots = e.mA.map((w,i)=>`<span class="${e.motsOk[i]?'w-ok':'w-ko'}">${w}</span>`).join(" ");
+    const titre = e.niveau===2 ? `<div class="feedback ok">✅ Correct !</div>` : e.niveau===1 ? `<div class="feedback" style="background:#fbf1dc;color:#8a6a1e;">⚠️ Proche, encore un petit effort.</div>` : `<div class="feedback bad">❌ À revoir, réécoute et réessaie.</div>`;
+    out.innerHTML = titre + `<p class="small" style="margin-top:6px;">J'ai compris : « <b>${best}</b> »</p><p class="small">Attendu : ${mots}</p>` +
+      `<span class="pill" onclick="lirePhrase(${JSON.stringify(attendu).replace(/"/g,'&quot;')})">🔊 Écouter</span> <span class="pill" onclick="repeter(${JSON.stringify(texte).replace(/"/g,'&quot;')},'${outId}')">🎤 Réessayer</span>`;
+    noterProno(e.niveau); renderStats();
+  };
+  rec.onerror = ev=>{
+    fini = true;
+    const msg = {
+      "not-allowed":"Le micro est bloqué. Autorise le micro pour app.strakara.fr dans les réglages de ton navigateur, puis réessaie.",
+      "service-not-allowed":"La reconnaissance vocale n'est pas autorisée dans ce mode (essaie depuis le navigateur plutôt que l'écran d'accueil).",
+      "no-speech":"Je n'ai rien entendu. Rapproche-toi du micro et réessaie.",
+      "audio-capture":"Aucun micro détecté.",
+      "network":"Il faut une connexion internet pour la reconnaissance vocale.",
+      "aborted":""
+    }[ev.error];
+    out.innerHTML = msg===""? "" : `<div class="feedback bad">${msg || "Erreur micro ("+ev.error+")."}</div><span class="pill" onclick="repeter(${JSON.stringify(texte).replace(/"/g,'&quot;')},'${outId}')">🎤 Réessayer</span>`;
+  };
+  rec.onend = ()=>{ if(srEnCours===rec) srEnCours = null; if(!fini) out.innerHTML = `<div class="feedback bad">Je n'ai rien entendu. Réessaie.</div><span class="pill" onclick="repeter(${JSON.stringify(texte).replace(/"/g,'&quot;')},'${outId}')">🎤 Réessayer</span>`; };
+  try{ rec.start(); }catch(e){ out.innerHTML = `<div class="feedback bad">Impossible de démarrer le micro.</div>`; }
+}
+function repeterCarte(){ if(deckPos<deck.length) repeter(deck[deckPos].es, "micCard"); }
+function repeterForme(v,i,outId){ const f = VERBS[v].forms[i]; repeter(f.indexOf(" ")>0 ? f : PRON_ES[i]+" "+f, outId); }
+
+/* ============ JAUGES PAR COMPÉTENCE ============ */
+/* maîtrise d'un élément = intervalle / 21 jours (plafonné à 1) ; "maîtrisé" = intervalle ≥ 21 jours */
+function jaugeSrs(keys){
+  let somme = 0, maitrises = 0;
+  keys.forEach(k=>{ const iv = srsGet(k).interval; somme += Math.min(1, iv/21); if(iv>=21) maitrises++; });
+  return {pct: keys.length ? Math.round(100*somme/keys.length) : 0, maitrises, total: keys.length};
+}
+function renderGauges(){
+  const z = document.getElementById("gauges"); if(!z) return;
+  const verbKeys = []; Object.keys(VERBS).forEach(v=>{ for(let i=0;i<6;i++) verbKeys.push("v:"+v+"|"+i); });
+  const g = [
+    ["📚","Vocabulaire", jaugeSrs(CARDS.map(c=>"c:"+c.id))],
+    ["🔤","Conjugaison", jaugeSrs(verbKeys)],
+    ["🧩","Phrases", jaugeSrs(ALL_SENTENCES.map(x=>"s:"+x).concat(COMP_PHRASES.map((_,i)=>"p:"+i)))]
+  ].map(([ico,nom,j])=>({ico,nom,pct:j.pct,sub:j.maitrises+"/"+j.total+" maîtrisés (≥ 21 j)"}));
+  const h = (state.prono && state.prono.hist) || [];
+  const pp = h.length ? Math.round(100*h.reduce((a,b)=>a+b,0)/h.length) : 0;
+  g.push({ico:"🎤", nom:"Prononciation", pct:pp, sub: h.length ? "réussite sur tes "+h.length+" derniers essais" : "pas encore d'essai — appuie sur 🎤"});
+  z.innerHTML = g.map(x=>`<div class="gauge"><div class="row"><span>${x.ico} ${x.nom}</span><b>${x.pct} %</b></div><div class="progress-track" style="margin:4px 0 2px;"><div class="progress-fill" style="width:${x.pct}%"></div></div><div class="sub">${x.sub}</div></div>`).join("");
+}
+
 /* ============ NAVIGATION ============ */
 const TABS = ["accueil","cartes","conj","phrases","completer","petits","erreurs","programme","conversation"];
 function goTab(name){
@@ -643,6 +749,7 @@ function goTab(name){
   btns.forEach(b=>b.classList.remove("active"));
   const idx = TABS.indexOf(name);
   if(btns[idx]) btns[idx].classList.add("active");
+  if(name==="accueil") renderStats();
   if(name==="cartes") initDeck();
   if(name==="conj") startConjSerie();
   if(name==="phrases") { if(!phraseState.words.length) nextPhrase(); }
@@ -675,6 +782,7 @@ function renderStats(){
     <div class="stat"><div class="num">${masteredCount}/${CARDS.length}</div><div class="lbl">maîtrisés</div></div>
     <div class="stat"><div class="num">${daysDoneCount}/30</div><div class="lbl">jours faits</div></div>
   `;
+  renderGauges();
   const di = dayIndexCurrent();
   document.getElementById("todayTopic").innerHTML = `<b>Jour ${di+1}</b> — ${PROGRAM[di]}`;
   document.getElementById("blockRow").innerHTML = [
@@ -743,7 +851,7 @@ function renderCard(){
 }
 function flipCard(){
   if(deckPos<deck.length){
-    showingBack=!showingBack; renderCard();
+    showingBack=!showingBack; renderCard(); document.getElementById("micCard").innerHTML = "";
     if(showingBack) parler(deck[deckPos].es);
   }
 }
@@ -768,7 +876,7 @@ function renderConjTable(){
   const data = VERBS[v];
   let html = `<tr><th>Pronom</th><th>Forme</th></tr>`;
   PRONOUNS.forEach((p,i)=>{
-    html += `<tr><td class="pron">${p}</td><td class="form">${data.forms[i]} <span style="cursor:pointer;" onclick="lireForme('${v}',${i})">🔊</span></td></tr>`;
+    html += `<tr><td class="pron">${p}</td><td class="form">${data.forms[i]} <span style="cursor:pointer;" onclick="lireForme('${v}',${i})">🔊</span> <span class="mic" style="cursor:pointer;" onclick="repeterForme('${v}',${i},'micConjTable')">🎤</span></td></tr>`;
   });
   document.getElementById("conjTable").innerHTML = html;
 }
@@ -791,6 +899,7 @@ function newConjQuestion(){
   document.getElementById("conjAnswer").value = "";
   document.getElementById("conjAnswer").disabled = false;
   document.getElementById("conjFeedback").innerHTML = "";
+  document.getElementById("micConj").innerHTML = "";
   document.getElementById("conjValidateBtn").classList.remove("hidden");
   document.getElementById("conjAnswer").classList.remove("hidden");
   majConjScore();
@@ -831,7 +940,7 @@ function checkConjAnswer(){
       explainConj(conjCurrent.v, conjCurrent.pi);
   }
   const okC = plat(ans) === plat(correct);
-  fb.innerHTML += `<button class="btn secondary" style="margin-top:10px;" onclick="lireForme('${conjCurrent.v}',${conjCurrent.pi})">🔊 Écouter</button>` +
+  fb.innerHTML += `<button class="btn secondary" style="margin-top:10px;" onclick="lireForme('${conjCurrent.v}',${conjCurrent.pi})">🔊 Écouter</button> <span class="pill mic" onclick="repeterForme('${conjCurrent.v}',${conjCurrent.pi},'micConj')">🎤 Répéter</span>` +
     srsNextHtml("v:"+conjCurrent.v+"|"+conjCurrent.pi, okC, conjSerie.n+1>=CONJ_SERIE ? "Voir mon bilan →" : "Suivant →", "newConjQuestion");
   parler(VERBS[conjCurrent.v].forms[conjCurrent.pi].indexOf(" ")>0 ? correct : PRON_ES[conjCurrent.pi]+" "+correct);
   document.getElementById("conjAnswer").disabled = true;
@@ -988,6 +1097,7 @@ function checkComp(){
     ? `<div class="feedback ok">✓ Correct !${noteAccent(ans, correct)}<div class="small" style="margin-top:4px;">${complete}</div></div>`
     : `<div class="feedback bad">✗ La bonne forme : <b>${correct}</b><div class="small" style="margin-top:4px;">${complete}</div></div>` + explainConj(compCur.v, compCur.pi);
   fb.innerHTML += `<button class="btn secondary" style="margin-top:10px;margin-right:8px;" onclick="lirePhrase(${JSON.stringify(complete).replace(/"/g,'&quot;')})">🔊 Écouter</button>` +
+    `<span class="pill mic" style="margin-right:8px;" onclick="repeter(${JSON.stringify(complete).replace(/"/g,'&quot;')},'compMic')">🎤 Répéter</span><div class="mic-out" id="compMic"></div>` +
     srsNextHtml("p:"+compCur.i, ok, compSerie.n+1>=COMP_SERIE ? "Voir mon bilan →" : "Suivant →", "newComp");
   parler(complete);
   inp.disabled = true;
@@ -1176,6 +1286,7 @@ function nextPhrase(){
   document.getElementById("phraseTarget").textContent = "Reconstitue : " +
     (VOCAB.quotidien.concat(VOCAB.presentation).find(p=>p[0]===s)||["",""])[1];
   document.getElementById("phraseFeedback").innerHTML = "";
+  document.getElementById("micPhrase").innerHTML = "";
   renderPhraseUI();
 }
 function renderPhraseUI(){
