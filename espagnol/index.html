@@ -219,7 +219,7 @@
       <p class="small" id="conjQuizPrompt">—</p>
       <input type="text" id="conjAnswer" placeholder="écris la forme conjuguée...">
       <div style="height:10px;"></div>
-      <button class="btn" onclick="checkConjAnswer()">Valider</button>
+      <button class="btn" id="conjValidateBtn" onclick="checkConjAnswer()">Valider</button>
       <div id="conjFeedback"></div>
       <p class="small center" style="margin-top:10px;">Score : <span id="conjScore">0/0</span></p>
     </div>
@@ -556,25 +556,27 @@ function newConjQuestion(){
   document.getElementById("conjQuizPrompt").innerHTML =
     `Conjugue <b>${v}</b> (${VERBS[v].fr}) avec <b>${PRONOUNS[pi]}</b>`;
   document.getElementById("conjAnswer").value = "";
+  document.getElementById("conjAnswer").disabled = false;
   document.getElementById("conjFeedback").innerHTML = "";
+  document.getElementById("conjValidateBtn").classList.remove("hidden");
 }
 function checkConjAnswer(){
   const ans = document.getElementById("conjAnswer").value.trim().toLowerCase();
   const correct = VERBS[conjCurrent.v].forms[conjCurrent.pi].toLowerCase();
   const fb = document.getElementById("conjFeedback");
-  let delay = 1400;
   if(ans === correct){
     fb.innerHTML = `<div class="feedback ok">✓ Correct !</div>`;
     state.conjScore[0]++;
   } else {
     fb.innerHTML = `<div class="feedback bad">✗ La bonne réponse était : <b>${correct}</b></div>` +
       explainConj(conjCurrent.v, conjCurrent.pi);
-    delay = 5500;
   }
+  fb.innerHTML += `<button class="btn" style="margin-top:10px;" onclick="newConjQuestion()">Suivant →</button>`;
+  document.getElementById("conjAnswer").disabled = true;
+  document.getElementById("conjValidateBtn").classList.add("hidden");
   state.conjScore[1]++;
   document.getElementById("conjScore").textContent = state.conjScore[0]+"/"+state.conjScore[1];
   saveState();
-  setTimeout(newConjQuestion, delay);
 }
 
 /* ============ PHRASES ============ */
