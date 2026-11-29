@@ -221,7 +221,8 @@
       <div style="height:10px;"></div>
       <button class="btn" id="conjValidateBtn" onclick="checkConjAnswer()">Valider</button>
       <div id="conjFeedback"></div>
-      <p class="small center" style="margin-top:10px;">Score : <span id="conjScore">0/0</span></p>
+      <p class="small center" style="margin-top:10px;"><span id="conjProgress"></span> · Score de la série : <span id="conjScore">0/0</span></p>
+      <p class="small center" id="conjTotal"></p>
     </div>
   </section>
 
@@ -441,7 +442,7 @@ function goTab(name){
   const idx = TABS.indexOf(name);
   if(btns[idx]) btns[idx].classList.add("active");
   if(name==="cartes") initDeck();
-  if(name==="conj") newConjQuestion();
+  if(name==="conj") startConjSerie();
   if(name==="phrases") { if(!phraseState.words.length) nextPhrase(); }
   if(name==="erreurs") newErrQuestion();
   if(name==="programme") renderProgram();
@@ -548,10 +549,24 @@ function renderConjTable(){
   document.getElementById("conjTable").innerHTML = html;
 }
 let conjCurrent = null;
+const CONJ_SERIE = 10;
+let conjSerie = {n:0, ok:0, rates:[]};
+function startConjSerie(){
+  conjSerie = {n:0, ok:0, rates:[]};
+  newConjQuestion();
+}
 function newConjQuestion(){
+  if(conjSerie.n >= CONJ_SERIE){ showConjBilan(); return; }
   const verbs = Object.keys(VERBS);
-  const v = verbs[Math.floor(Math.random()*verbs.length)];
-  const pi = Math.floor(Math.random()*6);
+  let v, pi;
+  const faibles = Object.keys(state.conjFaible||{}).filter(k=>state.conjFaible[k]>0);
+  if(faibles.length && Math.random() < 0.4){   /* 4 fois sur 10 : une forme que tu as ratée avant */
+    const k = faibles[Math.floor(Math.random()*faibles.length)].split("|");
+    v = k[0]; pi = +k[1];
+  } else {
+    v = verbs[Math.floor(Math.random()*verbs.length)];
+    pi = Math.floor(Math.random()*6);
+  }
   conjCurrent = {v, pi};
   document.getElementById("conjQuizPrompt").innerHTML =
     `Conjugue <b>${v}</b> (${VERBS[v].fr}) avec <b>${PRONOUNS[pi]}</b>`;
@@ -559,6 +574,26 @@ function newConjQuestion(){
   document.getElementById("conjAnswer").disabled = false;
   document.getElementById("conjFeedback").innerHTML = "";
   document.getElementById("conjValidateBtn").classList.remove("hidden");
+  document.getElementById("conjAnswer").classList.remove("hidden");
+  majConjScore();
+}
+function majConjScore(){
+  document.getElementById("conjProgress").textContent = "Question " + Math.min(conjSerie.n+1, CONJ_SERIE) + "/" + CONJ_SERIE;
+  document.getElementById("conjScore").textContent = conjSerie.ok + "/" + conjSerie.n;
+  document.getElementById("conjTotal").textContent = "Depuis le début : " + state.conjScore[0] + "/" + state.conjScore[1];
+}
+function showConjBilan(){
+  const msg = conjSerie.ok>=9 ? "Excellent !" : conjSerie.ok>=7 ? "Très bien !" : conjSerie.ok>=5 ? "C'est en bonne voie." : "On continue, ça vient avec la répétition.";
+  const rates = conjSerie.rates.length
+    ? `<p class="small" style="margin-top:8px;"><b>À revoir :</b></p><ul class="small" style="margin:4px 0 0 18px;">` +
+      conjSerie.rates.map(r=>`<li>${r.v} (${PRONOUNS[r.pi]}) : <b>${VERBS[r.v].forms[r.pi]}</b></li>`).join("") + `</ul>`
+    : `<p class="small" style="margin-top:8px;">Aucune erreur dans cette série.</p>`;
+  document.getElementById("conjQuizPrompt").innerHTML = `<b>Série terminée : ${conjSerie.ok}/${CONJ_SERIE}</b> · ${msg}`;
+  document.getElementById("conjFeedback").innerHTML = rates + `<button class="btn" style="margin-top:12px;" onclick="startConjSerie()">Nouvelle série de ${CONJ_SERIE}</button>`;
+  document.getElementById("conjAnswer").classList.add("hidden");
+  document.getElementById("conjValidateBtn").classList.add("hidden");
+  document.getElementById("conjProgress").textContent = "Série terminée";
+  document.getElementById("conjScore").textContent = conjSerie.ok + "/" + conjSerie.n;
 }
 /* Compare sans tenir compte des accents ni des majuscules (clavier français : accents espagnols difficiles à taper) */
 const plat = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¿¡?!.,;]/g,"").replace(/\s+/g," ").trim().toLowerCase();
@@ -576,11 +611,21 @@ function checkConjAnswer(){
     fb.innerHTML = `<div class="feedback bad">✗ La bonne réponse était : <b>${correct}</b></div>` +
       explainConj(conjCurrent.v, conjCurrent.pi);
   }
-  fb.innerHTML += `<button class="btn" style="margin-top:10px;" onclick="newConjQuestion()">Suivant →</button>`;
+  fb.innerHTML += `<button class="btn" style="margin-top:10px;" onclick="newConjQuestion()">${conjSerie.n+1>=CONJ_SERIE ? "Voir mon bilan →" : "Suivant →"}</button>`;
   document.getElementById("conjAnswer").disabled = true;
   document.getElementById("conjValidateBtn").classList.add("hidden");
   state.conjScore[1]++;
-  document.getElementById("conjScore").textContent = state.conjScore[0]+"/"+state.conjScore[1];
+  conjSerie.n++;
+  state.conjFaible = state.conjFaible || {};
+  const cle = conjCurrent.v+"|"+conjCurrent.pi;
+  if(plat(ans) === plat(correct)){
+    conjSerie.ok++;
+    if(state.conjFaible[cle]) state.conjFaible[cle]--;   /* réussi : la forme devient moins "faible" */
+  } else {
+    conjSerie.rates.push({v:conjCurrent.v, pi:conjCurrent.pi});
+    state.conjFaible[cle] = (state.conjFaible[cle]||0) + 1;
+  }
+  majConjScore();
   saveState();
 }
 
