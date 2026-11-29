@@ -10,36 +10,40 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Español">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --rose: #f6e4d4;
-    --rose-deep: #e8bfa0;
-    --prune: #a8502f;
-    --prune-dark: #7a3620;
-    --creme: #fdf8f0;
-    --or: #d9a441;
-    --or-light: #eccb8a;
-    --text: #4a2f22;
-    --muted: #8c7363;
-    --ok: #6f9b6e;
-    --bad: #c0504a;
-    --radius: 18px;
-    --shadow: 0 8px 24px rgba(122,54,32,0.14);
+    --rose: #f3e6e8;
+    --rose-deep: #e3c7cd;
+    --prune: #8a5a6e;
+    --prune-dark: #4a2d3a;
+    --creme: #fbf7f5;
+    --or: #c6a97a;
+    --or-light: #e8d9bf;
+    --text: #40303a;
+    --muted: #a6919b;
+    --ok: #7fa08a;
+    --bad: #c17d80;
+    --radius: 20px;
+    --shadow: 0 10px 28px rgba(74,45,58,0.10);
   }
   *{box-sizing:border-box;}
   body{
-    margin:0; font-family:'Georgia', 'Iowan Old Style', serif;
+    margin:0; font-family:'Poppins', -apple-system, sans-serif; font-weight:300;
     background: linear-gradient(180deg,var(--creme) 0%, var(--rose) 100%);
     color:var(--text); min-height:100vh;
   }
   .wrap{max-width:720px;margin:0 auto;padding:18px 16px 90px;}
   header.top{
-    text-align:center; padding:18px 0 10px;
+    text-align:center; padding:22px 0 12px;
   }
   header.top h1{
-    font-size:1.5rem; margin:0; color:var(--prune-dark); letter-spacing:0.5px;
+    font-family:'Cormorant Garamond', serif; font-weight:600; font-style:italic;
+    font-size:2rem; margin:0; color:var(--prune-dark); letter-spacing:0.5px;
   }
-  header.top p{margin:4px 0 0; color:var(--muted); font-size:0.85rem; font-style:italic;}
+  header.top p{margin:6px 0 0; color:var(--muted); font-size:0.78rem; letter-spacing:1.5px; text-transform:uppercase;}
 
   .card{
     background:#fff; border-radius:var(--radius); box-shadow:var(--shadow);
@@ -67,20 +71,22 @@
   nav.tabs button.active .ico{transform:scale(1.1);}
 
   h2.section-title{
-    color:var(--prune-dark); font-size:1.1rem; margin:0 0 12px; display:flex; align-items:center; gap:8px;
+    font-family:'Cormorant Garamond', serif; font-weight:600;
+    color:var(--prune-dark); font-size:1.35rem; margin:0 0 12px; display:flex; align-items:center; gap:8px;
   }
   h2.section-title .dot{width:8px;height:8px;border-radius:50%;background:var(--or);}
 
   .pill-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;}
   .pill{
     border:1px solid var(--rose-deep); background:var(--creme); color:var(--prune);
-    border-radius:999px; padding:6px 13px; font-size:0.78rem; cursor:pointer;
+    border-radius:999px; padding:6px 14px; font-size:0.74rem; letter-spacing:0.4px; cursor:pointer;
   }
   .pill.active{background:var(--prune); color:#fff; border-color:var(--prune);}
 
   button.btn{
     background:var(--prune); color:#fff; border:none; border-radius:999px;
-    padding:12px 20px; font-size:0.92rem; font-family:inherit; cursor:pointer; width:100%;
+    padding:13px 20px; font-size:0.82rem; font-family:inherit; font-weight:500;
+    letter-spacing:1px; text-transform:uppercase; cursor:pointer; width:100%;
   }
   button.btn.secondary{background:var(--creme); color:var(--prune); border:1px solid var(--rose-deep);}
   button.btn.gold{background:var(--or);}
