@@ -104,6 +104,25 @@
   .flashcard .hint{position:absolute; bottom:10px; font-size:0.65rem; color:var(--muted); font-style:italic;}
   .flash-actions{display:flex; gap:10px; margin-top:14px;}
   .flash-actions button{flex:1;}
+  .flashcard{flex-direction:column; gap:10px; text-align:center;}
+  .flashcard .ctx{font-size:0.8rem; color:var(--muted); font-style:italic; line-height:1.35;}
+  nav.tabs{overflow-x:auto; justify-content:flex-start;}
+  nav.tabs button{min-width:56px; flex:1 0 auto;}
+  .tw{cursor:pointer; border-radius:4px; padding:0 1px;}
+  .tw-new{background:#f6d5de; color:var(--prune-dark);}
+  .tw-learn{background:#f8ecd2; color:var(--prune-dark);}
+  .tw-known{color:#b7a9b0;}
+  .reader{line-height:2; font-size:1.05rem; white-space:pre-wrap;}
+  .legend span{margin-right:10px; font-size:0.72rem;}
+  .wordpop{position:fixed; left:12px; right:12px; bottom:84px; background:#fff; border-radius:18px; box-shadow:0 12px 40px rgba(74,45,58,0.28); padding:16px; z-index:80; border:1px solid var(--rose-deep); max-height:62vh; overflow:auto;}
+  .heat-wrap{overflow-x:auto; padding-bottom:6px;}
+  .heat{display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,11px); gap:3px;}
+  .heat i{width:11px; height:11px; border-radius:3px; background:var(--rose); display:block;}
+  .heat i.l1{background:#e3c7cd;} .heat i.l2{background:#c9a0ae;} .heat i.l3{background:#a8738a;} .heat i.l4{background:var(--prune-dark);}
+  .heat i.pause{background:repeating-linear-gradient(45deg,#cfe0e8,#cfe0e8 2px,#fff 2px,#fff 4px);}
+  .heat i.today{outline:1.5px solid var(--or);}
+  .heat-months{display:grid; grid-auto-flow:column; grid-auto-columns:11px; gap:3px; font-size:0.6rem; color:var(--muted); height:14px; margin-bottom:2px;}
+  .heat-months span{white-space:nowrap; overflow:visible;}
   .mic{display:none !important;}
   body.sr-ok .mic{display:inline-block !important;}
   .mic-out{font-size:0.88rem; margin-top:8px;}
@@ -173,10 +192,15 @@
   </header>
 
   <div class="stat-row" id="statRow"></div>
-  <div class="pill-row" style="justify-content:center;"><div class="pill" id="autoToggle" onclick="toggleAuto()">🔊 Lecture auto : oui</div></div>
+  <div class="pill-row" style="justify-content:center;"><div class="pill" id="autoToggle" onclick="toggleAuto()">🔊 Lecture auto : oui</div><div class="pill" id="pauseToggle" onclick="togglePause()">⏸ Pause : non</div></div>
 
   <!-- ACCUEIL -->
   <section id="tab-accueil">
+    <div class="card hidden" id="soirCard" style="border:1px solid var(--or-light);">
+      <p class="mb0" style="font-weight:600;color:var(--prune-dark);">Pas encore fait aujourd'hui 🌸</p>
+      <p class="small">10 min suffisent. <span id="soirTemps"></span></p>
+      <button class="btn" onclick="goTab('cartes')">Commencer</button>
+    </div>
     <div class="card">
       <h2 class="section-title"><span class="dot"></span>Mes compétences</h2>
       <div id="gauges">—</div>
@@ -214,6 +238,7 @@
       <p class="small" id="deckCount">0 / 0</p>
       <div class="flashcard" id="flashcard" onclick="flipCard()">
         <span id="flashFront">...</span>
+        <span class="ctx hidden" id="flashCtx"></span>
         <span class="hint">Appuie pour révéler</span>
       </div>
       <div class="flash-actions srs4 hidden" id="flashActions">
@@ -265,6 +290,22 @@
       <h2 class="section-title mb0"><span class="dot"></span>Mes points forts et mes points faibles</h2>
       <div id="compStats" class="small">—</div>
     </div>
+  </section>
+
+  <!-- TEXTE (façon LingQ) -->
+  <section id="tab-texte" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Lire un texte</h2>
+    <div class="card">
+      <textarea id="txtIn" rows="6" placeholder="Colle ici un texte espagnol (article, chanson, dialogue, extrait de cours)..." style="width:100%;font-family:inherit;font-size:0.95rem;padding:12px;border-radius:12px;border:1px solid var(--rose-deep);background:var(--creme);"></textarea>
+      <div style="height:10px;"></div>
+      <button class="btn" onclick="analyserTexte()">Analyser le texte</button>
+    </div>
+    <div class="card hidden" id="txtCard">
+      <p class="small" id="txtStats"></p>
+      <p class="legend"><span><span class="tw tw-new">nouveau</span></span><span><span class="tw tw-learn">en cours</span></span><span><span class="tw tw-known">connu</span></span></p>
+      <div class="reader" id="txtOut"></div>
+    </div>
+    <div id="wordPop" class="wordpop hidden"></div>
   </section>
 
   <!-- PETITS MOTS -->
@@ -341,6 +382,15 @@
 
   <!-- PROGRAMME -->
   <section id="tab-programme" class="hidden">
+    <div class="card">
+      <h2 class="section-title"><span class="dot"></span>Ma régularité</h2>
+      <p id="streakLine" style="font-size:1.05rem;margin:0 0 4px;"></p>
+      <p class="small" id="streakSub"></p>
+      <div class="heat-months" id="heatMonths"></div>
+      <div class="heat-wrap" id="heatWrap"><div class="heat" id="heat"></div></div>
+      <p class="small" id="heatInfo" style="margin-top:8px;">Touche un carré pour voir le détail.</p>
+      <p class="small">Plus la couleur est foncée, plus tu as travaillé ce jour-là. Hachuré = jour de pause. Un jour compte pour la série à partir de <span id="goalTxt"></span> min.</p>
+    </div>
     <h2 class="section-title"><span class="dot"></span>Programme 30 jours</h2>
     <div class="card" id="progList"></div>
   </section>
@@ -378,7 +428,8 @@
   <button onclick="goTab('completer')"><span class="ico">✏️</span>Compléter</button>
   <button onclick="goTab('petits')"><span class="ico">🔹</span>Mots</button>
   <button onclick="goTab('erreurs')"><span class="ico">🎯</span>Erreurs</button>
-  <button onclick="goTab('programme')"><span class="ico">📅</span>30j</button>
+  <button onclick="goTab('texte')"><span class="ico">📖</span>Texte</button>
+  <button onclick="goTab('programme')"><span class="ico">🔥</span>Série</button>
   <button onclick="goTab('conversation')"><span class="ico">💬</span>Parler</button>
 </nav>
 
@@ -739,8 +790,217 @@ function renderGauges(){
   z.innerHTML = g.map(x=>`<div class="gauge"><div class="row"><span>${x.ico} ${x.nom}</span><b>${x.pct} %</b></div><div class="progress-track" style="margin:4px 0 2px;"><div class="progress-fill" style="width:${x.pct}%"></div></div><div class="sub">${x.sub}</div></div>`).join("");
 }
 
+/* ============ TEMPS PASSÉ, SÉRIE, HEATMAP, PAUSE ============ */
+const OBJECTIF_MIN = 10;   /* minutes actives pour valider un jour (série) */
+function parisISO(){ return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()); }
+function parisHeure(){ return parseInt(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",hour:"2-digit",hour12:false}).format(new Date()),10) % 24; }
+function isoAdd(iso,n){ const d=new Date(iso+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+let dernierGeste = Date.now(), aSauver = 0;
+["click","keydown","touchstart","scroll","mousemove"].forEach(e=>addEventListener(e,()=>{ dernierGeste = Date.now(); },{passive:true}));
+setInterval(()=>{
+  if(document.visibilityState==="visible" && Date.now()-dernierGeste < 60000){
+    state.temps = state.temps || {};
+    const d = parisISO(); state.temps[d] = (state.temps[d]||0) + 1;
+    if(++aSauver >= 15){ aSauver = 0; saveState(); }
+  }
+},1000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") saveState(); });
+function tempsJour(d){ return (state.temps && state.temps[d]) || 0; }
+function jourValide(d){ return tempsJour(d) >= OBJECTIF_MIN*60; }
+function estPause(d){ return !!(state.pauses && state.pauses[d]); }
+function togglePause(){
+  state.pauses = state.pauses || {}; const d = parisISO();
+  if(state.pauses[d]) delete state.pauses[d]; else state.pauses[d] = true;
+  saveState(); majPause(); renderStats(); if(!document.getElementById("tab-programme").classList.contains("hidden")) renderHeatmap();
+}
+function majPause(){ const e = document.getElementById("pauseToggle"); if(e) e.textContent = "⏸ Pause : " + (estPause(parisISO())?"oui (série protégée)":"non"); }
+function calcSerie(){
+  const auj = parisISO(); let d = auj, serie = 0;
+  if(!jourValide(auj)) d = isoAdd(auj,-1);        /* aujourd'hui pas encore fini : la série n'est pas cassée */
+  else serie = 1, d = isoAdd(auj,-1);
+  for(let k=0;k<800;k++){
+    if(jourValide(d)) serie++;
+    else if(!estPause(d)) break;                  /* jour de pause : ni +1 ni cassé */
+    d = isoAdd(d,-1);
+  }
+  /* record */
+  const jours = Object.keys(state.temps||{}).concat(Object.keys(state.pauses||{})).sort();
+  let record = 0, cur = 0, prec = null;
+  jours.filter((x,i,a)=>a.indexOf(x)===i).forEach(j=>{
+    if(prec && isoAdd(prec,1)!==j){ /* trou : jours sans rien = série cassée */ cur = 0; }
+    if(jourValide(j)){ cur++; record = Math.max(record,cur); } else if(!estPause(j)) cur = 0;
+    prec = j;
+  });
+  return {serie, record: Math.max(record, serie)};
+}
+function minTxt(sec){ const m = Math.round(sec/60); return sec>0 && m===0 ? "< 1 min" : m+" min"; }
+function renderHeatmap(){
+  const el = document.getElementById("heat"); if(!el) return;
+  document.getElementById("goalTxt").textContent = OBJECTIF_MIN;
+  const auj = parisISO(), c = calcSerie();
+  document.getElementById("streakLine").innerHTML = `🔥 <b>${c.serie}</b> jour${c.serie>1?"s":""} de suite`;
+  document.getElementById("streakSub").textContent = `Record : ${c.record} jour${c.record>1?"s":""} · Aujourd'hui : ${minTxt(tempsJour(auj))} / ${OBJECTIF_MIN} min` + (estPause(auj)?" · ⏸ pause":"");
+  const debut0 = isoAdd(auj,-364);
+  const dow = (new Date(debut0+"T12:00:00Z").getUTCDay()+6)%7;   /* lundi = 0 */
+  const debut = isoAdd(debut0,-dow);
+  const nb = Math.round((new Date(auj+"T12:00:00Z")-new Date(debut+"T12:00:00Z"))/864e5)+1;
+  const cols = Math.ceil(nb/7);
+  let h = "", mois = "", dernierMois = "";
+  const noms = ["janv","févr","mars","avr","mai","juin","juil","août","sept","oct","nov","déc"];
+  for(let i=0;i<cols*7;i++){
+    const d = isoAdd(debut,i);
+    if(d>auj){ h += `<i style="visibility:hidden"></i>`; continue; }
+    const t = tempsJour(d), m = t/60;
+    const lvl = m<=0 ? 0 : m<5 ? 1 : m<10 ? 2 : m<20 ? 3 : 4;
+    h += `<i class="${lvl?'l'+lvl:''} ${estPause(d)?'pause':''} ${d===auj?'today':''}" onclick="infoJour('${d}')"></i>`;
+  }
+  for(let c2=0;c2<cols;c2++){
+    const d = isoAdd(debut,c2*7), m = d.slice(5,7);
+    if(m!==dernierMois && d.slice(8)<="07" ){ mois += `<span>${noms[+m-1]}</span>`; dernierMois = m; } else mois += `<span></span>`;
+  }
+  el.style.gridTemplateColumns = `repeat(${cols},11px)`;
+  el.innerHTML = h;
+  document.getElementById("heatMonths").style.gridTemplateColumns = `repeat(${cols},11px)`;
+  document.getElementById("heatMonths").innerHTML = mois;
+  const w = document.getElementById("heatWrap"); w.scrollLeft = w.scrollWidth;
+  document.getElementById("heatMonths").style.width = (cols*14)+"px";
+}
+function infoJour(d){
+  const t = tempsJour(d);
+  const [y,m,j] = d.split("-");
+  document.getElementById("heatInfo").textContent = `${j}/${m}/${y} : ${t? minTxt(t) : "rien"}${estPause(d)?" · pause":""}${jourValide(d)?" ✓":""}`;
+}
+function majSoir(){
+  const ec = document.getElementById("soirCard"); if(!ec) return;
+  const auj = parisISO();
+  const afficher = parisHeure()>=20 && !jourValide(auj) && !estPause(auj);
+  ec.classList.toggle("hidden", !afficher);
+  const t = document.getElementById("soirTemps"); if(t) t.textContent = tempsJour(auj)>0 ? "Déjà "+minTxt(tempsJour(auj))+" aujourd'hui." : "";
+}
+
+/* ============ TEXTE (façon LingQ) ============ */
+/* état : state.mots[mot] = 'connu' | 'cours' · state.userCards = [{id, es, fr, ctx}] */
+let txtPhrases = [], txtMotCourant = null;
+const TRAD_CACHE = {};
+function escHtml(t){ return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function motsConnusBase(){
+  /* mot -> {fr, statut} d'après les cartes (intervalle ≥ 7 j = connu, sinon en cours) et les formes de verbes */
+  if(window.__baseMots) return window.__baseMots;
+  const base = {};
+  CARDS.forEach(c=>{
+    const iv = srsGet("c:"+c.id).interval, st = iv>=7 ? "connu" : "cours";
+    const toks = texteAttendu(c.es).toLowerCase().match(/\p{L}+/gu) || [];
+    toks.forEach(w=>{ if(!base[w] || st==="connu") base[w] = {fr: toks.length===1 ? c.fr : (base[w]&&base[w].fr)||"", st}; });
+  });
+  Object.keys(VERBS).forEach(v=>{
+    const maitr = [0,1,2,3,4,5].filter(i=>srsGet("v:"+v+"|"+i).interval>=7).length;
+    VERBS[v].forms.forEach((f,i)=>{
+      (f.toLowerCase().match(/\p{L}+/gu)||[]).forEach(w=>{
+        if(["me","te","se","nos","os"].indexOf(w)>=0 && f.indexOf(" ")>0) return;
+        if(!base[w]) base[w] = {fr: VERBS[v].fr+" ("+v+", "+PRONOUNS[i].toLowerCase()+")", st: srsGet("v:"+v+"|"+i).interval>=7 ? "connu" : "cours"};
+      });
+    });
+  });
+  return window.__baseMots = base;
+}
+function statutMot(w){
+  if(state.mots && state.mots[w]) return state.mots[w];
+  const b = motsConnusBase()[w]; return b ? b.st : "nouveau";
+}
+function analyserTexte(){
+  const txt = document.getElementById("txtIn").value;
+  if(!txt.trim()) return;
+  state.texteSaisi = txt.slice(0,20000); saveState();
+  window.__baseMots = null;
+  txtPhrases = [];
+  const morceaux = txt.match(/[^.!?…\n]+[.!?…]*\s*|\n+/g) || [txt];
+  let html = "";
+  const compte = {nouveau:0, cours:0, connu:0}, vus = {};
+  morceaux.forEach(m=>{
+    if(/^\n+$/.test(m)){ html += m; return; }
+    const idx = txtPhrases.push(m.trim()) - 1;
+    html += m.replace(/(\p{L}+)|([^\p{L}]+)/gu, (x, mot, autre)=>{
+      if(!mot) return escHtml(autre);
+      const w = mot.toLowerCase(), st = statutMot(w);
+      if(!vus[w]){ vus[w] = 1; compte[st]++; }
+      const cl = st==="nouveau" ? "tw-new" : st==="cours" ? "tw-learn" : "tw-known";
+      return `<span class="tw ${cl}" data-w="${escHtml(w)}" data-s="${idx}" onclick="clicMot(this)">${escHtml(mot)}</span>`;
+    });
+  });
+  document.getElementById("txtOut").innerHTML = html;
+  document.getElementById("txtStats").textContent = `${Object.keys(vus).length} mots différents · ${compte.nouveau} nouveaux · ${compte.cours} en cours · ${compte.connu} connus`;
+  document.getElementById("txtCard").classList.remove("hidden");
+  fermerMot();
+}
+async function traduireMM(texte){
+  if(TRAD_CACHE[texte]) return TRAD_CACHE[texte];
+  const ctl = new AbortController(), to = setTimeout(()=>ctl.abort(), 7000);
+  try{
+    const r = await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(texte)+"&langpair=es|fr", {signal:ctl.signal});
+    const j = await r.json();
+    let t = j && j.responseData && j.responseData.translatedText;
+    if(!t || j.responseStatus!==200 || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(t)) throw new Error("quota");
+    const ta = document.createElement("textarea"); ta.innerHTML = t; t = ta.value;
+    return TRAD_CACHE[texte] = t;
+  } finally { clearTimeout(to); }
+}
+async function clicMot(el){
+  const w = el.dataset.w, phrase = txtPhrases[+el.dataset.s] || "";
+  txtMotCourant = {w, phrase, el};
+  const st = statutMot(w), loc = motsConnusBase()[w];
+  const pop = document.getElementById("wordPop");
+  pop.classList.remove("hidden");
+  pop.innerHTML = `<p style="margin:0;font-size:1.3rem;color:var(--prune-dark);"><b>${escHtml(w)}</b> <span style="cursor:pointer;" onclick="lirePhrase(txtMotCourant.w)">🔊</span></p>
+    <p class="small" style="margin:4px 0 8px;">« ${escHtml(phrase)} » <span style="cursor:pointer;" onclick="lirePhrase(txtMotCourant.phrase)">🔊</span></p>
+    <input type="text" id="wordFr" placeholder="traduction en français..." value="${loc&&loc.fr?escHtml(loc.fr):""}" autocomplete="off">
+    <p class="small" id="wordInfo" style="margin:6px 0;">${loc&&loc.fr?"Dans ton dictionnaire.":"Traduction en cours…"}</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <button class="btn" style="flex:1 1 100%;" onclick="ajouterCarteMot()">➕ Ajouter aux flashcards</button>
+      ${st!=="connu" ? `<button class="btn secondary" style="flex:1;" onclick="marquerConnu()">✓ Je connais</button>` : `<button class="btn secondary" style="flex:1;" onclick="marquerCours()">↺ À réapprendre</button>`}
+      <button class="btn secondary" style="flex:1;" onclick="fermerMot()">Fermer</button>
+    </div>`;
+  if(!(loc&&loc.fr)){
+    try{
+      const t = await traduireMM(w);
+      if(txtMotCourant && txtMotCourant.w===w){
+        const inp = document.getElementById("wordFr"); if(inp && !inp.value) inp.value = t;
+        const info = document.getElementById("wordInfo"); if(info) info.textContent = "Traduction automatique (MyMemory) — corrige-la si besoin.";
+      }
+    }catch(e){
+      const info = document.getElementById("wordInfo");
+      if(info && txtMotCourant && txtMotCourant.w===w) info.textContent = "Traduction automatique indisponible (limite atteinte ou pas de connexion) : tape la traduction toi-même.";
+    }
+  }
+}
+function fermerMot(){ const p = document.getElementById("wordPop"); if(p) p.classList.add("hidden"); txtMotCourant = null; }
+function majSpansMot(w){
+  const st = statutMot(w), cl = st==="nouveau" ? "tw-new" : st==="cours" ? "tw-learn" : "tw-known";
+  document.querySelectorAll('#txtOut .tw').forEach(e=>{ if(e.dataset.w===w){ e.className = "tw "+cl; } });
+}
+function marquerConnu(){ if(!txtMotCourant) return; state.mots = state.mots||{}; state.mots[txtMotCourant.w] = "connu"; saveState(); majSpansMot(txtMotCourant.w); fermerMot(); }
+function marquerCours(){ if(!txtMotCourant) return; state.mots = state.mots||{}; state.mots[txtMotCourant.w] = "cours"; saveState(); majSpansMot(txtMotCourant.w); fermerMot(); }
+function ajouterCarteMot(){
+  if(!txtMotCourant) return;
+  const w = txtMotCourant.w, fr = (document.getElementById("wordFr").value||"").trim();
+  if(!fr){ toast("Ajoute d'abord la traduction"); return; }
+  state.userCards = state.userCards || [];
+  const deja = CARDS.find(c=>texteAttendu(c.es).toLowerCase()===w);
+  if(deja){ toast("Ce mot est déjà dans tes cartes"); }
+  else{
+    const id = "u_"+Date.now();
+    const carte = {id, es:w, fr, ctx: txtMotCourant.phrase};
+    state.userCards.push(carte);
+    CARDS.push({id, cat:"perso", es:w, fr, ctx:carte.ctx});
+    toast("Carte ajoutée ✓");
+  }
+  state.mots = state.mots||{}; state.mots[w] = "cours";
+  saveState(); majSpansMot(w); renderStats(); fermerMot();
+}
+function toast(msg){ const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(()=>t.remove(),1800); }
+(state.userCards||[]).forEach(c=>{ if(!CARDS.find(x=>x.id===c.id)) CARDS.push({id:c.id, cat:"perso", es:c.es, fr:c.fr, ctx:c.ctx}); });
+
 /* ============ NAVIGATION ============ */
-const TABS = ["accueil","cartes","conj","phrases","completer","petits","erreurs","programme","conversation"];
+const TABS = ["accueil","cartes","conj","phrases","completer","petits","erreurs","texte","programme","conversation"];
 function goTab(name){
   TABS.forEach(t=>{
     document.getElementById("tab-"+t).classList.toggle("hidden", t!==name);
@@ -750,13 +1010,14 @@ function goTab(name){
   const idx = TABS.indexOf(name);
   if(btns[idx]) btns[idx].classList.add("active");
   if(name==="accueil") renderStats();
+  if(name==="texte"){ const ti = document.getElementById("txtIn"); if(!ti.value && state.texteSaisi) ti.value = state.texteSaisi; }
   if(name==="cartes") initDeck();
   if(name==="conj") startConjSerie();
   if(name==="phrases") { if(!phraseState.words.length) nextPhrase(); }
   if(name==="completer") startCompSerie();
   if(name==="petits") startPmSerie();
   if(name==="erreurs") newErrQuestion();
-  if(name==="programme") renderProgram();
+  if(name==="programme"){ renderProgram(); renderHeatmap(); }
   if(name==="conversation") renderDaySelect();
   renderStats();
 }
@@ -782,7 +1043,7 @@ function renderStats(){
     <div class="stat"><div class="num">${masteredCount}/${CARDS.length}</div><div class="lbl">maîtrisés</div></div>
     <div class="stat"><div class="num">${daysDoneCount}/30</div><div class="lbl">jours faits</div></div>
   `;
-  renderGauges();
+  renderGauges(); majSoir();
   const di = dayIndexCurrent();
   document.getElementById("todayTopic").innerHTML = `<b>Jour ${di+1}</b> — ${PROGRAM[di]}`;
   document.getElementById("blockRow").innerHTML = [
@@ -801,8 +1062,8 @@ function initDeck(){
   buildDeck();
 }
 function renderCatFilter(){
-  const cats = ["all",...Object.keys(VOCAB)];
-  const labels = {all:"Tout", salutations:"Salutations", presentation:"Se présenter", quotidien:"Quotidien", famille:"Famille", casa:"Maison", comida:"Nourriture", verbos:"Verbes", tiempo:"Temps", petits:"Petits mots"};
+  const cats = ["all",...Object.keys(VOCAB)]; if(CARDS.some(c=>c.cat==="perso")) cats.push("perso");
+  const labels = {all:"Tout", salutations:"Salutations", presentation:"Se présenter", quotidien:"Quotidien", famille:"Famille", casa:"Maison", comida:"Nourriture", verbos:"Verbes", tiempo:"Temps", petits:"Petits mots", perso:"Mes mots"};
   document.getElementById("catFilter").innerHTML = cats.map(c=>
     `<div class="pill ${activeCat===c?'active':''}" onclick="setCat('${c}')">${labels[c]}</div>`
   ).join("");
@@ -841,6 +1102,8 @@ function renderCard(){
   const front = dir==="es-fr" ? c.es : c.fr;
   const back = dir==="es-fr" ? c.fr : c.es;
   document.getElementById("flashFront").textContent = showingBack ? back : front;
+  const cx = document.getElementById("flashCtx");
+  if(c.ctx && (dir==="es-fr" || showingBack)){ cx.textContent = "« " + c.ctx + " »"; cx.classList.remove("hidden"); } else cx.classList.add("hidden");
   const acts = document.getElementById("flashActions");
   acts.classList.toggle("hidden", !showingBack);
   document.getElementById("flashHelp").classList.toggle("hidden", showingBack);
@@ -1434,6 +1697,7 @@ function showToast(msg){
 }
 
 /* ============ INIT ============ */
+majPause();
 renderVerbSelect();
 renderConjTable();
 renderErrList();
