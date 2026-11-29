@@ -580,7 +580,8 @@ function newConjQuestion(){
 function majConjScore(){
   document.getElementById("conjProgress").textContent = "Question " + Math.min(conjSerie.n+1, CONJ_SERIE) + "/" + CONJ_SERIE;
   document.getElementById("conjScore").textContent = conjSerie.ok + "/" + conjSerie.n;
-  document.getElementById("conjTotal").textContent = "Depuis le début : " + state.conjScore[0] + "/" + state.conjScore[1];
+  const total = Object.keys(VERBS).length*6, maitrisees = Object.keys(state.conjMaitrise||{}).filter(k=>state.conjMaitrise[k] && !(state.conjFaible&&state.conjFaible[k]>0)).length;
+  document.getElementById("conjTotal").textContent = "Formes maîtrisées : " + maitrisees + "/" + total;
 }
 function showConjBilan(){
   const msg = conjSerie.ok>=9 ? "Excellent !" : conjSerie.ok>=7 ? "Très bien !" : conjSerie.ok>=5 ? "C'est en bonne voie." : "On continue, ça vient avec la répétition.";
@@ -620,6 +621,8 @@ function checkConjAnswer(){
   const cle = conjCurrent.v+"|"+conjCurrent.pi;
   if(plat(ans) === plat(correct)){
     conjSerie.ok++;
+    state.conjMaitrise = state.conjMaitrise || {};
+    state.conjMaitrise[cle] = 1;
     if(state.conjFaible[cle]) state.conjFaible[cle]--;   /* réussi : la forme devient moins "faible" */
   } else {
     conjSerie.rates.push({v:conjCurrent.v, pi:conjCurrent.pi});
