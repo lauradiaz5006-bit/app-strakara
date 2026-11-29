@@ -63,10 +63,10 @@
     box-shadow:0 -4px 16px rgba(92,51,68,0.12); z-index:50;
   }
   nav.tabs button{
-    background:none; border:none; font-family:inherit; font-size:0.62rem; color:var(--muted);
+    background:none; border:none; font-family:inherit; font-size:0.56rem; color:var(--muted);
     display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px 2px; flex:1;
   }
-  nav.tabs button .ico{font-size:1.15rem;}
+  nav.tabs button .ico{font-size:1.05rem;}
   nav.tabs button.active{color:var(--prune);}
   nav.tabs button.active .ico{transform:scale(1.1);}
 
@@ -245,6 +245,45 @@
     </div>
   </section>
 
+  <!-- PETITS MOTS -->
+  <section id="tab-petits" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Les petits mots</h2>
+    <div class="card">
+      <details>
+        <summary style="cursor:pointer;font-weight:600;">📌 Mémo : me/te/se, mi/tu/su, el/la/un…</summary>
+        <div class="small" style="margin-top:8px;line-height:1.6;">
+          <p><b>Pronoms devant le verbe</b> (me llamo = je m'appelle)<br>
+          yo → <b>me</b> · tú → <b>te</b> · él/ella → <b>se</b> · nosotros → <b>nos</b> · vosotros → <b>os</b> · ellos → <b>se</b><br>
+          <i>Me llamo Laura. ¿Cómo te llamas? Ella se llama Ana.</i></p>
+          <p><b>Pronoms « le / la / lui / moi »</b><br>
+          me (me) · te (te) · <b>lo</b> (le, lui-chose/homme) · <b>la</b> (la) · <b>le</b> (lui, à lui/à elle) · nos · os · los/las (les) · les (leur)<br>
+          <i>Lo veo = je le vois. La escucho = je l'écoute. Le doy un regalo = je lui donne un cadeau.</i></p>
+          <p><b>Possessifs</b> (mon, ton, son…) : ils s'accordent avec ce qui est possédé, pas avec le possesseur !<br>
+          mi / mis (mon, ma / mes) · tu / tus (ton, ta / tes) · <b>su / sus</b> (son, sa, leur / ses, leurs) · nuestro/a/os/as (notre, nos) · vuestro/a/os/as (votre, vos)<br>
+          <i>su casa = sa maison · sus hijos = ses enfants.</i> Attention : <b>tú</b> (toi) ≠ <b>tu</b> (ton/ta), <b>él</b> (lui) ≠ <b>el</b> (le).<br>
+          Et « son » en espagnol : <b>ellos son</b> = ils sont (verbe ser), alors que <b>su</b> = son/sa.</p>
+          <p><b>Articles</b><br>
+          masculin : <b>el</b> (le) · <b>los</b> (les) · <b>un</b> (un) · <b>unos</b> (des)<br>
+          féminin : <b>la</b> (la) · <b>las</b> (les) · <b>una</b> (une) · <b>unas</b> (des)<br>
+          a + el = <b>al</b> (au) · de + el = <b>del</b> (du) · mais <b>a la</b>, <b>de la</b> restent séparés.<br>
+          Piège : <i>el agua</i> (féminin, mais on dit « el » devant un a accentué).</p>
+        </div>
+      </details>
+    </div>
+    <div class="card">
+      <p class="small" id="pmCat">—</p>
+      <p class="small" id="pmFr">—</p>
+      <p id="pmEs" style="font-size:1.15rem;margin:8px 0;">—</p>
+      <div id="pmOptions" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
+      <div id="pmFeedback"></div>
+      <p class="small center" style="margin-top:10px;"><span id="pmProgress"></span> · Score de la série : <span id="pmScore">0/0</span></p>
+    </div>
+    <div class="card">
+      <h2 class="section-title mb0"><span class="dot"></span>Mes points forts et faibles</h2>
+      <div id="pmStats" class="small">—</div>
+    </div>
+  </section>
+
   <!-- PHRASES -->
   <section id="tab-phrases" class="hidden">
     <h2 class="section-title"><span class="dot"></span>Construis la phrase</h2>
@@ -312,6 +351,7 @@
   <button onclick="goTab('conj')"><span class="ico">🔤</span>Verbes</button>
   <button onclick="goTab('phrases')"><span class="ico">🧩</span>Phrases</button>
   <button onclick="goTab('completer')"><span class="ico">✏️</span>Compléter</button>
+  <button onclick="goTab('petits')"><span class="ico">🔹</span>Mots</button>
   <button onclick="goTab('erreurs')"><span class="ico">🎯</span>Erreurs</button>
   <button onclick="goTab('programme')"><span class="ico">📅</span>30j</button>
   <button onclick="goTab('conversation')"><span class="ico">💬</span>Parler</button>
@@ -346,6 +386,37 @@ const VOCAB = {
     ["No escucho a mi mamá","Je n'écoute pas ma maman"],["Hablo español","Je parle espagnol"],
     ["Como frutas","Je mange des fruits"],["Comes verduras","Tu manges des légumes"],
     ["Vivimos en Francia","Nous vivons en France"]
+  ],
+  famille: [
+    ["la madre / la mamá","la mère / maman"],["el padre / el papá","le père / papa"],["el hijo","le fils"],["la hija","la fille"],
+    ["los hijos","les enfants (fils et filles)"],["el hermano","le frère"],["la hermana","la sœur"],["el marido / el esposo","le mari"],
+    ["la mujer / la esposa","la femme / l'épouse"],["el abuelo","le grand-père"],["la abuela","la grand-mère"],
+    ["el amigo / la amiga","l'ami / l'amie"],["la familia","la famille"]
+  ],
+  casa: [
+    ["la casa","la maison"],["la cocina","la cuisine"],["el salón","le salon"],["el dormitorio","la chambre"],["el baño","la salle de bain"],
+    ["la puerta","la porte"],["la ventana","la fenêtre"],["la mesa","la table"],["la silla","la chaise"],["la cama","le lit"],
+    ["el jardín","le jardin"],["las llaves","les clés"],["el móvil","le portable"]
+  ],
+  comida: [
+    ["el pan","le pain"],["el agua","l'eau"],["el café","le café"],["la leche","le lait"],["el queso","le fromage"],["el huevo","l'œuf"],
+    ["la carne","la viande"],["el pescado","le poisson"],["el arroz","le riz"],["la manzana","la pomme"],["el desayuno","le petit-déjeuner"],
+    ["la comida","le repas / le déjeuner"],["la cena","le dîner"]
+  ],
+  verbos: [
+    ["ir","aller"],["venir","venir"],["hacer","faire"],["ver","voir"],["decir","dire"],["saber","savoir"],["dar","donner"],
+    ["salir","sortir"],["trabajar","travailler"],["comprar","acheter"],["beber","boire"],["leer","lire"],["escribir","écrire"],
+    ["necesitar","avoir besoin de"],["entender","comprendre"],["ayudar","aider"],["llamar","appeler"]
+  ],
+  tiempo: [
+    ["hoy","aujourd'hui"],["mañana","demain (ou : le matin)"],["ayer","hier"],["ahora","maintenant"],["siempre","toujours"],["nunca","jamais"],
+    ["a veces","parfois"],["lunes","lundi"],["martes","mardi"],["miércoles","mercredi"],["jueves","jeudi"],["viernes","vendredi"],
+    ["sábado","samedi"],["domingo","dimanche"],["por la mañana","le matin"],["por la tarde","l'après-midi"],["por la noche","le soir / la nuit"]
+  ],
+  petits: [
+    ["y","et"],["o","ou"],["pero","mais"],["porque","parce que"],["también","aussi"],["muy","très"],["mucho","beaucoup"],["poco","peu"],
+    ["más","plus"],["menos","moins"],["con","avec"],["sin","sans"],["para","pour (but)"],["por","par / pour (cause)"],["en","dans / en / à"],
+    ["de","de"],["a","à"],["aquí","ici"],["allí","là-bas"],["qué","quoi / que"],["quién","qui"],["dónde","où"],["cuándo","quand"],["cómo","comment"]
   ]
 };
 
@@ -365,14 +436,31 @@ const VERBS = {
   escuchar:{fr:"écouter", forms:["escucho","escuchas","escucha","escuchamos","escucháis","escuchan"]},
   abrir:   {fr:"ouvrir",  forms:["abro","abres","abre","abrimos","abrís","abren"]},
   conocer: {fr:"connaître", forms:["conozco","conoces","conoce","conocemos","conocéis","conocen"]},
-  cumplir: {fr:"atteindre un âge", forms:["cumplo","cumples","cumple","cumplimos","cumplís","cumplen"]}
+  cumplir: {fr:"atteindre un âge", forms:["cumplo","cumples","cumple","cumplimos","cumplís","cumplen"]},
+  ir:      {fr:"aller", forms:["voy","vas","va","vamos","vais","van"]},
+  venir:   {fr:"venir", forms:["vengo","vienes","viene","venimos","venís","vienen"]},
+  hacer:   {fr:"faire", forms:["hago","haces","hace","hacemos","hacéis","hacen"]},
+  ver:     {fr:"voir", forms:["veo","ves","ve","vemos","veis","ven"]},
+  decir:   {fr:"dire", forms:["digo","dices","dice","decimos","decís","dicen"]},
+  saber:   {fr:"savoir", forms:["sé","sabes","sabe","sabemos","sabéis","saben"]},
+  dar:     {fr:"donner", forms:["doy","das","da","damos","dais","dan"]},
+  salir:   {fr:"sortir / partir", forms:["salgo","sales","sale","salimos","salís","salen"]},
+  trabajar:{fr:"travailler", forms:["trabajo","trabajas","trabaja","trabajamos","trabajáis","trabajan"]},
+  comprar: {fr:"acheter", forms:["compro","compras","compra","compramos","compráis","compran"]},
+  beber:   {fr:"boire", forms:["bebo","bebes","bebe","bebemos","bebéis","beben"]},
+  leer:    {fr:"lire", forms:["leo","lees","lee","leemos","leéis","leen"]},
+  escribir:{fr:"écrire", forms:["escribo","escribes","escribe","escribimos","escribís","escriben"]},
+  necesitar:{fr:"avoir besoin de", forms:["necesito","necesitas","necesita","necesitamos","necesitáis","necesitan"]},
+  llamarse:{fr:"s'appeler", forms:["me llamo","te llamas","se llama","nos llamamos","os llamáis","se llaman"]}
 };
 const PRONOUNS = ["Yo","Tú","Él / Ella","Nosotros","Vosotros","Ellos / Ellas"];
 
 const VERB_GROUP = {
   hablar:'AR', practicar:'AR', estudiar:'AR', bailar:'AR', escuchar:'AR', abrir:'IR',
   comer:'ER', aprender:'ER', cumplir:'IR', vivir:'IR',
-  ser:'irr', estar:'irr', tener:'irr', querer:'irr', poder:'irr', conocer:'irr'
+  ser:'irr', estar:'irr', tener:'irr', querer:'irr', poder:'irr', conocer:'irr',
+  ir:'irr', venir:'irr', hacer:'irr', ver:'irr', decir:'irr', saber:'irr', dar:'irr', salir:'irr', llamarse:'irr',
+  trabajar:'AR', comprar:'AR', necesitar:'AR', beber:'ER', leer:'ER', escribir:'IR'
 };
 const IRREGULAR_NOTES = {
   ser: "Ser est totalement irrégulier : soy, eres, es, somos, sois, son — ça ne suit aucune règle, à apprendre par cœur.",
@@ -380,7 +468,16 @@ const IRREGULAR_NOTES = {
   tener: "Tener : irrégulier au « yo » (tengo), puis diphtongue e→ie (tienes, tiene, tienen) — sauf nosotros/vosotros qui restent réguliers (tenemos, tenéis).",
   querer: "Querer change e→ie (quiero, quieres, quiere, quieren) — sauf nosotros/vosotros qui gardent le e (queremos, queréis).",
   poder: "Poder change o→ue (puedo, puedes, puede, pueden) — sauf nosotros/vosotros qui gardent le o (podemos, podéis).",
-  conocer: "Conocer est irrégulier seulement au « yo » (conozco, avec un z) — le reste suit les terminaisons -ER classiques."
+  conocer: "Conocer est irrégulier seulement au « yo » (conozco, avec un z) — le reste suit les terminaisons -ER classiques.",
+  ir: "Ir (aller) est totalement irrégulier : voy, vas, va, vamos, vais, van — à apprendre par cœur. Il n'a aucun rapport avec son infinitif.",
+  venir: "Venir : irrégulier au « yo » (vengo), puis diphtongue e→ie (vienes, viene, vienen) — sauf nosotros/vosotros (venimos, venís).",
+  hacer: "Hacer (faire) : irrégulier au « yo » seulement (hago, avec un g), le reste est régulier en -ER (haces, hace, hacemos, hacéis, hacen).",
+  ver: "Ver (voir) : « yo veo » (on garde le e), le reste est presque régulier : ves, ve, vemos, veis, ven (pas d'accent, une seule syllabe).",
+  decir: "Decir (dire) : irrégulier au « yo » (digo) et e→i (dices, dice, dicen) — nosotros/vosotros restent réguliers (decimos, decís).",
+  saber: "Saber (savoir) : irrégulier au « yo » seulement (sé, avec un accent pour le distinguer de « se »), le reste est régulier : sabes, sabe, sabemos, sabéis, saben.",
+  dar: "Dar (donner) : irrégulier au « yo » (doy), puis das, da, damos, dais, dan — pas d'accent (une seule syllabe).",
+  salir: "Salir (sortir) : irrégulier au « yo » seulement (salgo, avec un g), le reste est régulier en -IR : sales, sale, salimos, salís, salen.",
+  llamarse: "Llamarse (s'appeler) est un verbe pronominal : le petit mot (me, te, se, nos, os, se) se place DEVANT le verbe. Le verbe lui-même est régulier en -AR : llamo, llamas, llama, llamamos, llamáis, llaman."
 };
 const ENDINGS = { AR:['o','as','a','amos','áis','an'], ER:['o','es','e','emos','éis','en'], IR:['o','es','e','imos','ís','en'] };
 
@@ -452,7 +549,7 @@ function cardState(id){
 }
 
 /* ============ NAVIGATION ============ */
-const TABS = ["accueil","cartes","conj","phrases","completer","erreurs","programme","conversation"];
+const TABS = ["accueil","cartes","conj","phrases","completer","petits","erreurs","programme","conversation"];
 function goTab(name){
   TABS.forEach(t=>{
     document.getElementById("tab-"+t).classList.toggle("hidden", t!==name);
@@ -465,6 +562,7 @@ function goTab(name){
   if(name==="conj") startConjSerie();
   if(name==="phrases") { if(!phraseState.words.length) nextPhrase(); }
   if(name==="completer") startCompSerie();
+  if(name==="petits") startPmSerie();
   if(name==="erreurs") newErrQuestion();
   if(name==="programme") renderProgram();
   if(name==="conversation") renderDaySelect();
@@ -509,7 +607,7 @@ function initDeck(){
 }
 function renderCatFilter(){
   const cats = ["all",...Object.keys(VOCAB)];
-  const labels = {all:"Tout", salutations:"Salutations", presentation:"Se présenter", quotidien:"Quotidien"};
+  const labels = {all:"Tout", salutations:"Salutations", presentation:"Se présenter", quotidien:"Quotidien", famille:"Famille", casa:"Maison", comida:"Nourriture", verbos:"Verbes", tiempo:"Temps", petits:"Petits mots"};
   document.getElementById("catFilter").innerHTML = cats.map(c=>
     `<div class="pill ${activeCat===c?'active':''}" onclick="setCat('${c}')">${labels[c]}</div>`
   ).join("");
@@ -704,7 +802,41 @@ const COMP_PHRASES = [
   ["Ellos ___ muy bien la ciudad.","Ils connaissent très bien la ville.","conocer",5],
   ["Yo ___ años en julio.","Mon anniversaire est en juillet (je fête mes années).","cumplir",0],
   ["Mi hermana ___ diez años mañana.","Ma sœur fête ses dix ans demain.","cumplir",2],
-  ["Nosotros ___ diez años de casados.","Nous fêtons dix ans de mariage.","cumplir",3]
+  ["Nosotros ___ diez años de casados.","Nous fêtons dix ans de mariage.","cumplir",3],
+  ["Yo ___ al colegio a las ocho.","Je vais au collège à huit heures.","ir",0],
+  ["¿Tú ___ a la playa mañana?","Tu vas à la plage demain ?","ir",1],
+  ["Nosotros ___ al mercado.","Nous allons au marché.","ir",3],
+  ["Yo ___ de Francia.","Je viens de France.","venir",0],
+  ["¿Tú ___ conmigo?","Tu viens avec moi ?","venir",1],
+  ["Ellos ___ mañana.","Ils viennent demain.","venir",5],
+  ["Yo ___ la comida.","Je fais le repas.","hacer",0],
+  ["¿Qué ___ tú hoy?","Qu'est-ce que tu fais aujourd'hui ?","hacer",1],
+  ["Nosotros ___ ejercicio.","Nous faisons du sport.","hacer",3],
+  ["Yo ___ la televisión.","Je regarde la télévision.","ver",0],
+  ["Ella ___ a sus amigos.","Elle voit ses amis.","ver",2],
+  ["Yo ___ la verdad.","Je dis la vérité.","decir",0],
+  ["Ellos ___ que sí.","Ils disent que oui.","decir",5],
+  ["Yo no ___ la respuesta.","Je ne connais pas la réponse (je ne sais pas).","saber",0],
+  ["¿Tú ___ hablar español?","Tu sais parler espagnol ?","saber",1],
+  ["Yo te ___ un regalo.","Je te donne un cadeau.","dar",0],
+  ["Ella me ___ las gracias.","Elle me remercie (me donne les merci).","dar",2],
+  ["Yo ___ de casa a las siete.","Je sors de la maison à sept heures.","salir",0],
+  ["Nosotros ___ esta noche.","Nous sortons ce soir.","salir",3],
+  ["Yo ___ en una tienda.","Je travaille dans un magasin.","trabajar",0],
+  ["Mi marido ___ mucho.","Mon mari travaille beaucoup.","trabajar",2],
+  ["Yo ___ pan en la panadería.","J'achète du pain à la boulangerie.","comprar",0],
+  ["Ellos ___ una casa.","Ils achètent une maison.","comprar",5],
+  ["Yo ___ agua.","Je bois de l'eau.","beber",0],
+  ["Nosotros ___ café por la mañana.","Nous buvons du café le matin.","beber",3],
+  ["Yo ___ un libro.","Je lis un livre.","leer",0],
+  ["Mis hijos ___ cuentos.","Mes enfants lisent des contes.","leer",5],
+  ["Yo ___ una carta.","J'écris une lettre.","escribir",0],
+  ["¿Tú ___ en español?","Tu écris en espagnol ?","escribir",1],
+  ["Yo ___ más tiempo.","J'ai besoin de plus de temps.","necesitar",0],
+  ["Ella ___ ayuda.","Elle a besoin d'aide.","necesitar",2],
+  ["Yo ___ Laura.","Je m'appelle Laura.","llamarse",0],
+  ["¿Cómo ___ ?","Comment tu t'appelles ?","llamarse",1],
+  ["Ella ___ Ana.","Elle s'appelle Ana.","llamarse",2]
 ];
 const COMP_SERIE = 10;
 let compSerie = {n:0, ok:0, rates:[]}, compCur = null;
@@ -795,6 +927,142 @@ function renderCompStats(){
   z.innerHTML = (faibles.length ? `<p><b>À renforcer</b></p><ul style="margin:4px 0 8px 18px;">${faibles.map(fmt).join("")}</ul>` : `<p>Rien de vraiment faible pour l'instant, bravo.</p>`) +
     (forts.length ? `<p><b>Tes points forts</b></p><ul style="margin:4px 0 0 18px;">${forts.map(fmt).join("")}</ul>` : "") +
     `<p style="margin-top:8px;">Les phrases que tu rates reviennent plus souvent dans tes séries.</p>`;
+}
+
+
+/* ============ PETITS MOTS : pronoms, possessifs, articles ============ */
+/* [phrase avec ___, traduction, bonne réponse, mauvaises réponses, explication, catégorie] */
+const PM_CATS = {pronoms:"Pronoms (me, te, se, lo, la, le…)", possessifs:"Possessifs (mi, tu, su…)", articles:"Articles (el, la, un, al, del…)"};
+const PETITS = [
+  ["Yo ___ llamo Laura.","Je m'appelle Laura.","me",["te","se","nos"],"Avec « yo » (je), le petit mot est « me » : me llamo.","pronoms"],
+  ["¿Cómo ___ llamas?","Comment tu t'appelles ?","te",["me","se","os"],"Avec « tú » (tu), le petit mot est « te » : te llamas.","pronoms"],
+  ["Ella ___ llama Ana.","Elle s'appelle Ana.","se",["me","te","nos"],"Avec él / ella / ellos / ellas, le petit mot est « se » : se llama, se llaman.","pronoms"],
+  ["Nosotros ___ llamamos Laura y Pablo.","Nous nous appelons Laura et Pablo.","nos",["me","se","os"],"Avec « nosotros » (nous), le petit mot est « nos » : nos llamamos.","pronoms"],
+  ["Vosotros ___ llamáis Marta y Luis.","Vous vous appelez Marta et Luis.","os",["nos","se","te"],"Avec « vosotros » (vous), le petit mot est « os » : os llamáis.","pronoms"],
+  ["Ellos ___ llaman Pedro y Juan.","Ils s'appellent Pedro et Juan.","se",["os","nos","les"],"Avec « ellos », c'est aussi « se » : se llaman.","pronoms"],
+  ["Yo ___ levanto a las siete.","Je me lève à sept heures.","me",["te","se","lo"],"Levantarse est pronominal : yo me levanto.","pronoms"],
+  ["Tú ___ duchas por la mañana.","Tu te douches le matin.","te",["me","se","le"],"Ducharse est pronominal : tú te duchas.","pronoms"],
+  ["Mi hijo ___ acuesta temprano.","Mon fils se couche tôt.","se",["me","te","nos"],"Mon fils = « él », donc « se » : se acuesta.","pronoms"],
+  ["Nosotros ___ vemos mañana.","On se voit demain.","nos",["se","me","os"],"Nous nous voyons : nosotros nos vemos.","pronoms"],
+  ["A mí ___ encanta bailar.","J'adore danser.","me",["te","le","se"],"Me encanta / me gusta : « à moi ça plaît ». A mí → me.","pronoms"],
+  ["A ti ___ gusta el café.","Tu aimes le café.","te",["me","le","se"],"A ti → te gusta (littéralement : à toi, ça plaît).","pronoms"],
+  ["A ella ___ gusta leer.","Elle aime lire.","le",["lo","se","la"],"A él / a ella → « le » gusta (à lui / à elle). « le » = à lui, à elle.","pronoms"],
+  ["Escucho a mi mamá → ___ escucho.","Je l'écoute (maman).","la",["lo","le","las"],"On remplace « mi mamá » (féminin, une personne) par « la » : la escucho.","pronoms"],
+  ["¿Ves el libro? Sí, ___ veo.","Tu vois le livre ? Oui, je le vois.","lo",["la","le","los"],"« el libro » est masculin → « lo » : lo veo.","pronoms"],
+  ["¿Conoces a Pedro? Sí, ___ conozco.","Tu connais Pedro ? Oui, je le connais.","lo",["la","le","se"],"Pedro est un homme → « lo » : lo conozco.","pronoms"],
+  ["Quiero comprar la casa → ___ quiero comprar.","Je veux l'acheter (la maison).","la",["lo","le","las"],"« la casa » est féminin → « la » : la quiero comprar (ou quiero comprarla).","pronoms"],
+  ["Yo ___ doy un regalo a ella.","Je lui donne un cadeau.","le",["la","lo","me"],"« à elle / à lui » (on donne À quelqu'un) = « le » : le doy.","pronoms"],
+  ["Yo ___ quiero mucho.","Je t'aime beaucoup.","te",["me","se","lo"],"« Je t'aime » : yo te quiero. Le « te » est devant le verbe.","pronoms"],
+  ["¿___ escuchas?","Tu m'écoutes ?","me",["te","se","lo"],"« m'écoutes » : me escuchas. Le « me » est devant le verbe.","pronoms"],
+  ["Nosotros ___ lavamos las manos.","Nous nous lavons les mains.","nos",["me","se","les"],"Lavarse est pronominal : nosotros nos lavamos.","pronoms"],
+  ["___ casa es grande. (ma maison)","Ma maison est grande.","Mi",["Mis","Tu","Su"],"Ma maison → « mi » (un seul objet, donc pas de s).","possessifs"],
+  ["___ amigos son simpáticos. (mes amis)","Mes amis sont sympathiques.","Mis",["Mi","Tu","Sus"],"Plusieurs amis → « mis » (avec s).","possessifs"],
+  ["¿Dónde está ___ móvil? (ton)","Où est ton portable ?","tu",["tú","su","mi"],"« tu » sans accent = ton / ta. Avec accent, « tú » veut dire toi.","possessifs"],
+  ["Ella ama a ___ hijos. (ses enfants)","Elle aime ses enfants.","sus",["su","sos","mis"],"« su / sus » = son, sa, ses, leur, leurs. Plusieurs enfants → sus.","possessifs"],
+  ["Él vive con ___ madre. (sa mère)","Il vit avec sa mère.","su",["sus","tu","mi"],"« su » = son / sa / leur. Un seul objet → su (pas de s).","possessifs"],
+  ["Es ___ coche. (leur voiture)","C'est leur voiture.","su",["sus","nuestro","son"],"« su » sert aussi pour « leur ». Attention : « son » en espagnol = ils sont !","possessifs"],
+  ["___ casa. (notre maison)","Notre maison.","Nuestra",["Nuestro","Nuestras","Su"],"Maison est féminin → nuestra.","possessifs"],
+  ["___ hijos. (nos enfants)","Nos enfants.","Nuestros",["Nuestro","Nuestras","Sus"],"Enfants : masculin pluriel → nuestros.","possessifs"],
+  ["Vosotros y ___ hijos. (vos enfants)","Vous et vos enfants.","vuestros",["vuestro","vuestras","sus"],"Masculin pluriel → vuestros.","possessifs"],
+  ["Tú y ___ hermana. (ta sœur)","Toi et ta sœur.","tu",["tú","su","tus"],"Une seule sœur → tu (sans accent, sans s).","possessifs"],
+  ["Ellos y ___ perro. (leur chien)","Eux et leur chien.","su",["sus","son","nuestro"],"Un seul chien → su.","possessifs"],
+  ["Es ___ libro. (mon livre)","C'est mon livre.","mi",["mis","mí","tu"],"« mi » sans accent = mon. « mí » avec accent = moi (para mí).","possessifs"],
+  ["Son ___ libros. (mes livres)","Ce sont mes livres.","mis",["mi","tus","sus"],"Livres au pluriel → mis.","possessifs"],
+  ["Laura y ___ marido. (son mari à elle)","Laura et son mari.","su",["sus","tu","mi"],"Le possessif suit ce qui est possédé : un mari → su.","possessifs"],
+  ["Ellos ___ amigos. (ils sont amis)","Ils sont amis.","son",["su","sus","sen"],"Ici, c'est le verbe « ser » : ellos son = ils sont. Ce n'est pas un possessif !","possessifs"],
+  ["___ casa es bonita. (la maison)","La maison est jolie.","La",["El","Los","Las"],"Casa est féminin singulier → la.","articles"],
+  ["___ libro es nuevo.","Le livre est neuf.","El",["La","Los","Las"],"Libro est masculin singulier → el.","articles"],
+  ["___ niños juegan.","Les enfants jouent.","Los",["El","Las","Un"],"Masculin pluriel → los.","articles"],
+  ["___ frutas están frescas.","Les fruits sont frais.","Las",["Los","La","Unas"],"Frutas est féminin pluriel → las.","articles"],
+  ["Tengo ___ hermano.","J'ai un frère.","un",["una","unos","el"],"« un » = un (masculin). Pas « el » : on ne dit pas « le frère » mais « un frère ».","articles"],
+  ["Tengo ___ hermana.","J'ai une sœur.","una",["un","unas","la"],"Hermana est féminin → una.","articles"],
+  ["Compro ___ manzanas.","J'achète des pommes.","unas",["unos","las","una"],"« des » féminin pluriel = unas.","articles"],
+  ["Voy ___ colegio.","Je vais au collège.","al",["a la","del","a el"],"a + el = al (on ne dit jamais « a el »).","articles"],
+  ["Vengo ___ colegio.","Je viens du collège.","del",["al","de la","de el"],"de + el = del (on ne dit jamais « de el »).","articles"],
+  ["Voy ___ playa.","Je vais à la plage.","a la",["al","del","a el"],"Avec « la », rien ne fusionne : a la playa.","articles"],
+  ["Vengo ___ casa de mi madre.","Je viens de chez ma mère.","de la",["del","al","de el"],"Avec « la », rien ne fusionne : de la casa.","articles"],
+  ["___ agua está fría.","L'eau est froide.","El",["La","Los","Las"],"Piège ! « agua » est féminin, mais devant un « a » accentué on dit « el agua ». (Mais : las aguas.)","articles"],
+  ["Me gusta ___ café.","J'aime le café.","el",["la","un","los"],"Café est masculin → el. En espagnol on met l'article après « me gusta ».","articles"],
+  ["___ día es largo.","Le jour est long.","El",["La","Los","Las"],"Día finit par un a mais est masculin → el día.","articles"],
+  ["___ mano está fría.","La main est froide.","La",["El","Los","Un"],"Mano finit par un o mais est féminin → la mano.","articles"],
+  ["___ problema es difícil.","Le problème est difficile.","El",["La","Los","Las"],"Les mots en -ma (problema, idioma, tema) sont masculins → el problema.","articles"],
+  ["Hablo con ___ profesora.","Je parle avec la professeure.","la",["el","los","un"],"Profesora est féminin → la.","articles"],
+  ["Tengo ___ hijos.","J'ai trois enfants (des enfants).","tres",["los","unos","las"],"Avec un nombre, pas d'article : tengo tres hijos.","articles"]
+];
+const PM_SERIE = 10;
+let pmSerie = {n:0, ok:0, rates:[]}, pmCur = null;
+function startPmSerie(){ pmSerie = {n:0, ok:0, rates:[]}; newPm(); renderPmStats(); }
+function newPm(){
+  if(pmSerie.n >= PM_SERIE){ showPmBilan(); return; }
+  state.pmFaible = state.pmFaible || {};
+  const faibles = Object.keys(state.pmFaible).filter(k=>state.pmFaible[k]>0);
+  let i;
+  if(faibles.length && Math.random() < 0.4){ i = +faibles[Math.floor(Math.random()*faibles.length)]; }
+  else { i = Math.floor(Math.random()*PETITS.length); }
+  if(pmCur && i === pmCur.i) i = (i+1) % PETITS.length;
+  const [es, fr, bon, faux, expl, cat] = PETITS[i];
+  const opts = [bon].concat(faux).sort(()=>Math.random()-0.5);
+  pmCur = {i, es, fr, bon, expl, cat, opts, done:false};
+  document.getElementById("pmCat").textContent = PM_CATS[cat];
+  document.getElementById("pmFr").textContent = fr;
+  document.getElementById("pmEs").textContent = es;
+  document.getElementById("pmFeedback").innerHTML = "";
+  document.getElementById("pmOptions").innerHTML = opts.map((o,k)=>`<button class="btn secondary" style="margin:0;text-transform:none;font-size:1.05rem;" onclick="checkPm(${k})">${o}</button>`).join("");
+  majPm();
+}
+function majPm(){
+  document.getElementById("pmProgress").textContent = "Question " + Math.min(pmSerie.n+1, PM_SERIE) + "/" + PM_SERIE;
+  document.getElementById("pmScore").textContent = pmSerie.ok + "/" + pmSerie.n;
+}
+function checkPm(k){
+  if(!pmCur || pmCur.done) return;
+  pmCur.done = true;
+  const rep = pmCur.opts[k], ok = rep === pmCur.bon;
+  const complete = pmCur.es.replace(/___.*$/,"").length ? pmCur.es.replace("___", pmCur.bon) : pmCur.es;
+  const phrase = pmCur.es.replace(/\s*\(.*\)\s*$/,"").replace("___", pmCur.bon).replace(/\s*→.*$/,"");
+  const fr = pmCur.fr;
+  const fb = document.getElementById("pmFeedback");
+  const lire = pmCur.es.includes("→") ? pmCur.es.split("→")[1].replace("___", pmCur.bon).trim() : phrase;
+  fb.innerHTML = (ok ? `<div class="feedback ok">✓ Correct ! <b>${pmCur.bon}</b>` : `<div class="feedback bad">✗ La bonne réponse : <b>${pmCur.bon}</b>`) +
+    `<div class="small" style="margin-top:4px;">${lire} — ${fr}</div></div>` +
+    `<div class="feedback" style="background:#f6efe9;color:var(--prune-dark);">💡 ${pmCur.expl}</div>` +
+    `<button class="btn secondary" style="margin-top:10px;margin-right:8px;" onclick="lirePhrase(${JSON.stringify(lire).replace(/"/g,'&quot;')})">🔊 Écouter</button>` +
+    `<button class="btn" style="margin-top:10px;" onclick="newPm()">${pmSerie.n+1>=PM_SERIE ? "Voir mon bilan →" : "Suivant →"}</button>`;
+  document.querySelectorAll("#pmOptions button").forEach((b,j)=>{
+    b.disabled = true;
+    if(pmCur.opts[j]===pmCur.bon){ b.style.background="#e7f0e9"; b.style.borderColor="var(--ok)"; }
+    else if(j===k){ b.style.background="#f7e8e7"; b.style.borderColor="var(--bad)"; }
+  });
+  pmSerie.n++;
+  state.pmStats = state.pmStats || {};
+  const st = state.pmStats[pmCur.cat] = state.pmStats[pmCur.cat] || {ok:0, ko:0};
+  state.pmFaible = state.pmFaible || {};
+  if(ok){ pmSerie.ok++; st.ok++; if(state.pmFaible[pmCur.i]) state.pmFaible[pmCur.i]--; }
+  else { st.ko++; pmSerie.rates.push(pmCur.i); state.pmFaible[pmCur.i] = (state.pmFaible[pmCur.i]||0) + 1; }
+  majPm(); renderPmStats(); saveState();
+}
+function showPmBilan(){
+  const msg = pmSerie.ok>=9 ? "Excellent !" : pmSerie.ok>=7 ? "Très bien !" : pmSerie.ok>=5 ? "C'est en bonne voie." : "On continue, ça vient avec la répétition.";
+  const rates = pmSerie.rates.length
+    ? `<p class="small" style="margin-top:8px;"><b>À revoir :</b></p><ul class="small" style="margin:4px 0 0 18px;">` +
+      pmSerie.rates.map(i=>`<li>${PETITS[i][0].replace("___","<b>"+PETITS[i][2]+"</b>")}</li>`).join("") + `</ul>`
+    : `<p class="small" style="margin-top:8px;">Aucune erreur dans cette série.</p>`;
+  document.getElementById("pmCat").textContent = "";
+  document.getElementById("pmFr").textContent = "";
+  document.getElementById("pmEs").innerHTML = `<b>Série terminée : ${pmSerie.ok}/${PM_SERIE}</b>`;
+  document.getElementById("pmOptions").innerHTML = "";
+  document.getElementById("pmFeedback").innerHTML = `<p class="small">${msg}</p>` + rates + `<button class="btn" style="margin-top:12px;" onclick="startPmSerie()">Nouvelle série de ${PM_SERIE}</button>`;
+  document.getElementById("pmProgress").textContent = "Série terminée";
+  renderPmStats();
+}
+function renderPmStats(){
+  const z = document.getElementById("pmStats"); if(!z) return;
+  const st = state.pmStats || {};
+  const lignes = Object.keys(PM_CATS).filter(c=>st[c] && (st[c].ok+st[c].ko)>=2).map(c=>({c, pct:Math.round(100*st[c].ok/(st[c].ok+st[c].ko)), n:st[c].ok+st[c].ko}));
+  if(!lignes.length){ z.innerHTML = "Fais quelques séries : tes points forts et tes points faibles apparaîtront ici."; return; }
+  lignes.sort((a,b)=>a.pct-b.pct);
+  z.innerHTML = `<ul style="margin:4px 0 8px 18px;">` + lignes.map(l=>`<li>${PM_CATS[l.c]} : ${l.pct} % de réussite (${l.n} réponses) ${l.pct<70?"← à renforcer":l.pct>=85?"← point fort":""}</li>`).join("") + `</ul>` +
+    `<p>Les phrases que tu rates reviennent plus souvent dans tes séries.</p>`;
 }
 
 /* ============ PHRASES ============ */
