@@ -226,6 +226,25 @@
     </div>
   </section>
 
+  <!-- COMPLETER : conjuguer le verbe dans une phrase -->
+  <section id="tab-completer" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Complète la phrase</h2>
+    <div class="card">
+      <p class="small" id="compFr">—</p>
+      <p id="compEs" style="font-size:1.15rem;margin:8px 0;">—</p>
+      <p class="small" id="compHint"></p>
+      <input type="text" id="compAnswer" placeholder="écris le verbe conjugué (accents facultatifs)..." autocapitalize="off" autocomplete="off">
+      <div style="height:10px;"></div>
+      <button class="btn" id="compValidateBtn" onclick="checkComp()">Valider</button>
+      <div id="compFeedback"></div>
+      <p class="small center" style="margin-top:10px;"><span id="compProgress"></span> · Score de la série : <span id="compScore">0/0</span></p>
+    </div>
+    <div class="card">
+      <h2 class="section-title mb0"><span class="dot"></span>Mes points forts et mes points faibles</h2>
+      <div id="compStats" class="small">—</div>
+    </div>
+  </section>
+
   <!-- PHRASES -->
   <section id="tab-phrases" class="hidden">
     <h2 class="section-title"><span class="dot"></span>Construis la phrase</h2>
@@ -292,6 +311,7 @@
   <button onclick="goTab('cartes')"><span class="ico">🗂️</span>Cartes</button>
   <button onclick="goTab('conj')"><span class="ico">🔤</span>Verbes</button>
   <button onclick="goTab('phrases')"><span class="ico">🧩</span>Phrases</button>
+  <button onclick="goTab('completer')"><span class="ico">✏️</span>Compléter</button>
   <button onclick="goTab('erreurs')"><span class="ico">🎯</span>Erreurs</button>
   <button onclick="goTab('programme')"><span class="ico">📅</span>30j</button>
   <button onclick="goTab('conversation')"><span class="ico">💬</span>Parler</button>
@@ -432,7 +452,7 @@ function cardState(id){
 }
 
 /* ============ NAVIGATION ============ */
-const TABS = ["accueil","cartes","conj","phrases","erreurs","programme","conversation"];
+const TABS = ["accueil","cartes","conj","phrases","completer","erreurs","programme","conversation"];
 function goTab(name){
   TABS.forEach(t=>{
     document.getElementById("tab-"+t).classList.toggle("hidden", t!==name);
@@ -444,6 +464,7 @@ function goTab(name){
   if(name==="cartes") initDeck();
   if(name==="conj") startConjSerie();
   if(name==="phrases") { if(!phraseState.words.length) nextPhrase(); }
+  if(name==="completer") startCompSerie();
   if(name==="erreurs") newErrQuestion();
   if(name==="programme") renderProgram();
   if(name==="conversation") renderDaySelect();
@@ -617,6 +638,7 @@ function checkConjAnswer(){
   document.getElementById("conjValidateBtn").classList.add("hidden");
   state.conjScore[1]++;
   conjSerie.n++;
+  noterStat(conjCurrent.v, plat(ans) === plat(correct));
   state.conjFaible = state.conjFaible || {};
   const cle = conjCurrent.v+"|"+conjCurrent.pi;
   if(plat(ans) === plat(correct)){
@@ -630,6 +652,149 @@ function checkConjAnswer(){
   }
   majConjScore();
   saveState();
+}
+
+/* ============ COMPLETER : conjuguer le verbe dans une phrase ============ */
+/* [phrase espagnole avec ___, traduction, verbe, personne (0 yo, 1 tú, 2 él/ella, 3 nosotros, 4 vosotros, 5 ellos)] */
+const COMP_PHRASES = [
+  ["Yo ___ de Francia.","Je suis de France.","ser",0],
+  ["Nosotros ___ amigos.","Nous sommes amis.","ser",3],
+  ["Ellos ___ muy simpáticos.","Ils sont très sympathiques.","ser",5],
+  ["Yo ___ en casa.","Je suis à la maison.","estar",0],
+  ["Tú ___ muy cansada.","Tu es très fatiguée.","estar",1],
+  ["Vosotros ___ en la playa.","Vous êtes à la plage.","estar",4],
+  ["Yo ___ tres hijos.","J'ai trois enfants.","tener",0],
+  ["Ella ___ una casa bonita.","Elle a une jolie maison.","tener",2],
+  ["Nosotros ___ mucho trabajo.","Nous avons beaucoup de travail.","tener",3],
+  ["Yo ___ en Francia.","J'habite en France.","vivir",0],
+  ["Tú ___ en una ciudad grande.","Tu habites dans une grande ville.","vivir",1],
+  ["Ellos ___ cerca del mar.","Ils habitent près de la mer.","vivir",5],
+  ["Yo ___ español todos los días.","Je parle espagnol tous les jours.","hablar",0],
+  ["Ella ___ muy rápido.","Elle parle très vite.","hablar",2],
+  ["Nosotros ___ por teléfono.","Nous parlons au téléphone.","hablar",3],
+  ["Yo ___ fruta por la mañana.","Je mange des fruits le matin.","comer",0],
+  ["Tú ___ en casa.","Tu manges à la maison.","comer",1],
+  ["Vosotros ___ muy tarde.","Vous mangez très tard.","comer",4],
+  ["Yo ___ aprender español.","Je veux apprendre l'espagnol.","querer",0],
+  ["Ella ___ mucho a su familia.","Elle aime beaucoup sa famille.","querer",2],
+  ["Ellos ___ viajar a España.","Ils veulent voyager en Espagne.","querer",5],
+  ["Yo no ___ venir hoy.","Je ne peux pas venir aujourd'hui.","poder",0],
+  ["Nosotros ___ ayudarte.","Nous pouvons t'aider.","poder",3],
+  ["¿Tú ___ hablar más despacio?","Peux-tu parler plus lentement ?","poder",1],
+  ["Yo ___ palabras nuevas cada día.","J'apprends de nouveaux mots chaque jour.","aprender",0],
+  ["Ella ___ muy rápido.","Elle apprend très vite.","aprender",2],
+  ["Vosotros ___ español en clase.","Vous apprenez l'espagnol en classe.","aprender",4],
+  ["Yo ___ español con mi amiga.","Je pratique l'espagnol avec mon amie.","practicar",0],
+  ["Tú ___ todos los días.","Tu t'entraînes tous les jours.","practicar",1],
+  ["Nosotros ___ la conversación.","Nous pratiquons la conversation.","practicar",3],
+  ["Yo ___ por la noche.","J'étudie le soir.","estudiar",0],
+  ["Él ___ medicina.","Il étudie la médecine.","estudiar",2],
+  ["Ellos ___ en la biblioteca.","Ils étudient à la bibliothèque.","estudiar",5],
+  ["Yo ___ salsa con mis amigas.","Je danse la salsa avec mes amies.","bailar",0],
+  ["Ella ___ muy bien.","Elle danse très bien.","bailar",2],
+  ["Nosotros ___ en la cocina.","Nous dansons dans la cuisine.","bailar",3],
+  ["Yo ___ música española.","J'écoute de la musique espagnole.","escuchar",0],
+  ["Tú ___ la radio.","Tu écoutes la radio.","escuchar",1],
+  ["Vosotros ___ con atención.","Vous écoutez avec attention.","escuchar",4],
+  ["Yo ___ la ventana.","J'ouvre la fenêtre.","abrir",0],
+  ["Ella ___ la puerta.","Elle ouvre la porte.","abrir",2],
+  ["Nosotros ___ a las nueve.","Nous ouvrons à neuf heures.","abrir",3],
+  ["Yo ___ a tu hermana.","Je connais ta sœur.","conocer",0],
+  ["¿Tú ___ Madrid?","Tu connais Madrid ?","conocer",1],
+  ["Ellos ___ muy bien la ciudad.","Ils connaissent très bien la ville.","conocer",5],
+  ["Yo ___ años en julio.","Mon anniversaire est en juillet (je fête mes années).","cumplir",0],
+  ["Mi hermana ___ diez años mañana.","Ma sœur fête ses dix ans demain.","cumplir",2],
+  ["Nosotros ___ diez años de casados.","Nous fêtons dix ans de mariage.","cumplir",3]
+];
+const COMP_SERIE = 10;
+let compSerie = {n:0, ok:0, rates:[]}, compCur = null;
+function noterStat(verbe, ok){
+  state.stats = state.stats || {};
+  const st = state.stats[verbe] = state.stats[verbe] || {ok:0, ko:0};
+  if(ok) st.ok++; else st.ko++;
+}
+function startCompSerie(){
+  compSerie = {n:0, ok:0, rates:[]};
+  newComp();
+  renderCompStats();
+}
+function newComp(){
+  if(compSerie.n >= COMP_SERIE){ showCompBilan(); return; }
+  state.compFaible = state.compFaible || {};
+  const faibles = Object.keys(state.compFaible).filter(k=>state.compFaible[k]>0);
+  let i;
+  if(faibles.length && Math.random() < 0.4){ i = +faibles[Math.floor(Math.random()*faibles.length)]; }
+  else { i = Math.floor(Math.random()*COMP_PHRASES.length); }
+  if(compCur && COMP_PHRASES.length>1 && i === compCur.i) i = (i+1) % COMP_PHRASES.length;
+  const [es, fr, v, pi] = COMP_PHRASES[i];
+  compCur = {i, es, fr, v, pi};
+  document.getElementById("compFr").textContent = fr;
+  document.getElementById("compEs").textContent = es;
+  document.getElementById("compHint").innerHTML = `Verbe : <b>${v}</b> (${VERBS[v].fr}), présent`;
+  const inp = document.getElementById("compAnswer");
+  inp.value = ""; inp.disabled = false; inp.classList.remove("hidden");
+  document.getElementById("compFeedback").innerHTML = "";
+  document.getElementById("compValidateBtn").classList.remove("hidden");
+  majComp();
+}
+function majComp(){
+  document.getElementById("compProgress").textContent = "Question " + Math.min(compSerie.n+1, COMP_SERIE) + "/" + COMP_SERIE;
+  document.getElementById("compScore").textContent = compSerie.ok + "/" + compSerie.n;
+}
+function lirePhrase(txt){
+  try{
+    const u = new SpeechSynthesisUtterance(txt); u.lang = "es-ES"; u.rate = 0.9;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }catch(e){}
+}
+function checkComp(){
+  const inp = document.getElementById("compAnswer");
+  const ans = inp.value.trim().toLowerCase();
+  if(!ans) return;
+  const correct = VERBS[compCur.v].forms[compCur.pi].toLowerCase();
+  const complete = compCur.es.replace("___", correct);
+  const ok = plat(ans) === plat(correct);
+  const fb = document.getElementById("compFeedback");
+  fb.innerHTML = ok
+    ? `<div class="feedback ok">✓ Correct !${noteAccent(ans, correct)}<div class="small" style="margin-top:4px;">${complete}</div></div>`
+    : `<div class="feedback bad">✗ La bonne forme : <b>${correct}</b><div class="small" style="margin-top:4px;">${complete}</div></div>` + explainConj(compCur.v, compCur.pi);
+  fb.innerHTML += `<button class="btn secondary" style="margin-top:10px;margin-right:8px;" onclick="lirePhrase(${JSON.stringify(complete).replace(/"/g,'&quot;')})">🔊 Écouter</button>` +
+    `<button class="btn" style="margin-top:10px;" onclick="newComp()">${compSerie.n+1>=COMP_SERIE ? "Voir mon bilan →" : "Suivant →"}</button>`;
+  inp.disabled = true;
+  document.getElementById("compValidateBtn").classList.add("hidden");
+  compSerie.n++;
+  noterStat(compCur.v, ok);
+  state.compFaible = state.compFaible || {};
+  if(ok){ compSerie.ok++; if(state.compFaible[compCur.i]) state.compFaible[compCur.i]--; }
+  else { compSerie.rates.push(compCur.i); state.compFaible[compCur.i] = (state.compFaible[compCur.i]||0) + 1; }
+  majComp(); renderCompStats(); saveState();
+}
+function showCompBilan(){
+  const msg = compSerie.ok>=9 ? "Excellent !" : compSerie.ok>=7 ? "Très bien !" : compSerie.ok>=5 ? "C'est en bonne voie." : "On continue, ça vient avec la répétition.";
+  const rates = compSerie.rates.length
+    ? `<p class="small" style="margin-top:8px;"><b>À revoir :</b></p><ul class="small" style="margin:4px 0 0 18px;">` +
+      compSerie.rates.map(i=>`<li>${COMP_PHRASES[i][0].replace("___","<b>"+VERBS[COMP_PHRASES[i][2]].forms[COMP_PHRASES[i][3]]+"</b>")}</li>`).join("") + `</ul>`
+    : `<p class="small" style="margin-top:8px;">Aucune erreur dans cette série.</p>`;
+  document.getElementById("compFr").textContent = "";
+  document.getElementById("compEs").innerHTML = `<b>Série terminée : ${compSerie.ok}/${COMP_SERIE}</b>`;
+  document.getElementById("compHint").textContent = msg;
+  document.getElementById("compFeedback").innerHTML = rates + `<button class="btn" style="margin-top:12px;" onclick="startCompSerie()">Nouvelle série de ${COMP_SERIE}</button>`;
+  document.getElementById("compAnswer").classList.add("hidden");
+  document.getElementById("compValidateBtn").classList.add("hidden");
+  document.getElementById("compProgress").textContent = "Série terminée";
+  renderCompStats();
+}
+function renderCompStats(){
+  const z = document.getElementById("compStats"); if(!z) return;
+  const st = state.stats || {};
+  const lignes = Object.keys(st).filter(v=>VERBS[v] && (st[v].ok+st[v].ko)>=2).map(v=>({v, pct:Math.round(100*st[v].ok/(st[v].ok+st[v].ko)), n:st[v].ok+st[v].ko}));
+  if(lignes.length < 2){ z.innerHTML = "Fais quelques séries : tes points forts et tes points faibles apparaîtront ici."; return; }
+  lignes.sort((a,b)=>a.pct-b.pct || b.n-a.n);
+  const faibles = lignes.filter(l=>l.pct<70).slice(0,4), forts = lignes.filter(l=>l.pct>=80).slice(-4).reverse();
+  const fmt = l=>`<li>${l.v} (${VERBS[l.v].fr}) : ${l.pct} % de réussite</li>`;
+  z.innerHTML = (faibles.length ? `<p><b>À renforcer</b></p><ul style="margin:4px 0 8px 18px;">${faibles.map(fmt).join("")}</ul>` : `<p>Rien de vraiment faible pour l'instant, bravo.</p>`) +
+    (forts.length ? `<p><b>Tes points forts</b></p><ul style="margin:4px 0 0 18px;">${forts.map(fmt).join("")}</ul>` : "") +
+    `<p style="margin-top:8px;">Les phrases que tu rates reviennent plus souvent dans tes séries.</p>`;
 }
 
 /* ============ PHRASES ============ */
