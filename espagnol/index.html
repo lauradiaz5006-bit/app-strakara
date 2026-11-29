@@ -270,7 +270,7 @@
       <p class="small" id="errQuizPrompt">—</p>
       <input type="text" id="errAnswer" placeholder="écris la bonne version...">
       <div style="height:10px;"></div>
-      <button class="btn" onclick="checkErrAnswer()">Valider</button>
+      <button class="btn" id="errValidateBtn" onclick="checkErrAnswer()">Valider</button>
       <div id="errFeedback"></div>
     </div>
   </section>
@@ -396,18 +396,18 @@ function explainConj(verb, pi){
 }
 
 const ERRORS = [
-  ["Soy en Francia","Soy de Francia"],
-  ["Vivo de Francia","Vivo en Francia"],
-  ["Soy treinta y ocho años","Tengo treinta y ocho años"],
-  ["Tres ocho","Treinta y ocho"],
-  ["Encantado (pour toi, femme)","Encantada"],
-  ["Pardona","Perdona"],
-  ["No mucho tengo tiempo","No tengo mucho tiempo"],
-  ["Muchos tiempo","Mucho tiempo"],
-  ["Mi encanta","Me encanta"],
-  ["Hablas español (pour je)","Hablo español"],
-  ["Nosotros vivos","Nosotros vivimos"],
-  ["Quiero española","Quiero hablar español"]
+  ["Soy en Francia","Soy de Francia","Je suis de France","Pour dire d'où l'on vient, on emploie « ser de » : soy de Francia. « en » indique un endroit où l'on se trouve : estoy en Francia (je suis en France)."],
+  ["Vivo de Francia","Vivo en Francia","J'habite en France","Avec vivir (habiter), le lieu se dit avec « en » : vivo en + lieu. « de » sert à dire l'origine : soy de Francia (je suis de France)."],
+  ["Soy treinta y ocho años","Tengo treinta y ocho años","J'ai trente-huit ans","En espagnol, l'âge se dit avec tener (avoir), pas avec ser : tengo ... años."],
+  ["Tres ocho","Treinta y ocho","Trente-huit","30 se dit treinta. De 31 à 99, on relie les dizaines et les unités avec « y » : treinta y ocho."],
+  ["Encantado (tu es une femme)","Encantada","Enchantée","Encantado / encantada s'accorde avec la personne qui parle : une femme dit encantada, un homme encantado."],
+  ["Pardona","Perdona","Excuse-moi","Le verbe est perdonar : perdona (tu), perdone (vous). « Pardona » n'existe pas."],
+  ["No mucho tengo tiempo","No tengo mucho tiempo","Je n'ai pas beaucoup de temps","« no » se place juste avant le verbe, puis vient mucho tiempo : no tengo mucho tiempo."],
+  ["Muchos tiempo","Mucho tiempo","Beaucoup de temps","mucho s'accorde avec le nom : tiempo est masculin singulier, donc mucho. Muchos serait pour un pluriel : muchos amigos."],
+  ["Mi encanta","Me encanta","J'adore (ça me plaît beaucoup)","Encantar s'utilise avec « me » (à moi), pas avec « mi » (mon, ma) : me encanta. « mi » sert à dire mon ou ma : mi casa."],
+  ["Hablas español (tu veux dire : je parle)","Hablo español","Je parle espagnol","Avec « je » (yo), le verbe finit en -o : hablo. Hablas veut dire « tu parles »."],
+  ["Nosotros vivos","Nosotros vivimos","Nous habitons","Avec nosotros, les verbes en -ir finissent en -imos : vivimos. « vivo » va avec yo."],
+  ["Quiero española","Quiero hablar español","Je veux parler espagnol","Après querer, on met un verbe à l'infinitif : quiero hablar. Et « español » est la langue (masculin) ; española = une Espagnole."]
 ];
 
 const PROGRAM = [
@@ -845,26 +845,37 @@ function checkPhrase(){
 /* ============ ERREURS ============ */
 function renderErrList(){
   document.getElementById("errList").innerHTML = ERRORS.map(e=>
-    `<div class="err-row"><span class="err-wrong">${e[0]}</span><br><span class="err-right">✓ ${e[1]}</span></div>`
+    `<div class="err-row"><span class="err-wrong">${e[0]}</span><br><span class="err-right">✓ ${e[1]}</span> <span class="small">(${e[2]})</span><br><span class="small">${e[3]}</span></div>`
   ).join("");
 }
 let errCurrent = null;
 function newErrQuestion(){
   errCurrent = ERRORS[Math.floor(Math.random()*ERRORS.length)];
-  document.getElementById("errQuizPrompt").innerHTML = `Corrige : <i>"${errCurrent[0]}"</i>`;
-  document.getElementById("errAnswer").value = "";
+  document.getElementById("errQuizPrompt").innerHTML =
+    `Corrige : <i>"${errCurrent[0]}"</i><br><span class="small">Ce que tu veux dire : ${errCurrent[2]}</span>`;
+  const inp = document.getElementById("errAnswer");
+  inp.value = ""; inp.disabled = false;
+  document.getElementById("errValidateBtn").classList.remove("hidden");
   document.getElementById("errFeedback").innerHTML = "";
 }
 function checkErrAnswer(){
-  const ans = document.getElementById("errAnswer").value.trim().toLowerCase();
+  const inp = document.getElementById("errAnswer");
+  const ans = inp.value.trim().toLowerCase();
+  if(!ans) return;
   const correct = errCurrent[1].toLowerCase();
   const fb = document.getElementById("errFeedback");
-  if(plat(ans) === plat(correct)){
-    fb.innerHTML = `<div class="feedback ok">✓ Correct !${noteAccent(ans, correct)}</div>`;
-  } else {
-    fb.innerHTML = `<div class="feedback bad">✗ Réponse attendue : <b>${errCurrent[1]}</b></div>`;
-  }
-  setTimeout(newErrQuestion, 1500);
+  const ok = plat(ans) === plat(correct);
+  fb.innerHTML = (ok
+      ? `<div class="feedback ok">✓ Correct !${noteAccent(ans, correct)}</div>`
+      : `<div class="feedback bad">✗ La bonne version : <b>${errCurrent[1]}</b></div>`) +
+    `<div class="feedback" style="background:#f6efe9;color:#5c3344;">
+       <div><b>${errCurrent[1]}</b> = ${errCurrent[2]}</div>
+       <div class="small" style="margin-top:6px;">💡 ${errCurrent[3]}</div>
+     </div>` +
+    `<button class="btn secondary" style="margin-top:10px;margin-right:8px;" onclick="lirePhrase(${JSON.stringify(errCurrent[1]).replace(/"/g,'&quot;')})">🔊 Écouter</button>` +
+    `<button class="btn" style="margin-top:10px;" onclick="newErrQuestion()">Suivant →</button>`;
+  inp.disabled = true;
+  document.getElementById("errValidateBtn").classList.add("hidden");
 }
 
 /* ============ PROGRAMME ============ */
