@@ -196,6 +196,12 @@
 
   <!-- ACCUEIL -->
   <section id="tab-accueil">
+    <div class="card" id="sessionCard">
+      <h2 class="section-title"><span class="dot"></span>Session du jour</h2>
+      <div id="sessionPlan" class="small"></div>
+      <p class="small" id="sessionDone"></p>
+      <button class="btn" onclick="lancerSession()">▶ Lancer ma session</button>
+    </div>
     <div class="card hidden" id="soirCard" style="border:1px solid var(--or-light);">
       <p class="mb0" style="font-weight:600;color:var(--prune-dark);">Pas encore fait aujourd'hui 🌸</p>
       <p class="small">10 min suffisent. <span id="soirTemps"></span></p>
@@ -289,6 +295,21 @@
     <div class="card">
       <h2 class="section-title mb0"><span class="dot"></span>Mes points forts et mes points faibles</h2>
       <div id="compStats" class="small">—</div>
+    </div>
+  </section>
+
+  <!-- SESSION MIXTE -->
+  <section id="tab-session" class="hidden">
+    <h2 class="section-title"><span class="dot"></span>Ma session du jour</h2>
+    <div class="card">
+      <div class="progress-track"><div class="progress-fill" id="ssFill" style="width:0%"></div></div>
+      <p class="small" id="ssProg">—</p>
+      <p class="small" id="ssCat"></p>
+      <div id="ssBody"></div>
+      <div id="ssFb"></div>
+    </div>
+    <div class="card">
+      <p class="small mb0" id="ssPlanTxt"></p>
     </div>
   </section>
 
@@ -422,6 +443,7 @@
 
 <nav class="tabs">
   <button class="active" onclick="goTab('accueil')"><span class="ico">🏠</span>Accueil</button>
+  <button onclick="goTab('session')"><span class="ico">🎯</span>Session</button>
   <button onclick="goTab('cartes')"><span class="ico">🗂️</span>Cartes</button>
   <button onclick="goTab('conj')"><span class="ico">🔤</span>Verbes</button>
   <button onclick="goTab('phrases')"><span class="ico">🧩</span>Phrases</button>
@@ -776,13 +798,26 @@ function jaugeSrs(keys){
   keys.forEach(k=>{ const iv = srsGet(k).interval; somme += Math.min(1, iv/21); if(iv>=21) maitrises++; });
   return {pct: keys.length ? Math.round(100*somme/keys.length) : 0, maitrises, total: keys.length};
 }
+function keysCat(c){
+  if(c==="voc") return CARDS.map(x=>"c:"+x.id);
+  if(c==="mots") return PETITS.map((_,i)=>"m:"+i);
+  if(c==="phr") return COMP_PHRASES.map((_,i)=>"p:"+i);
+  const k = []; Object.keys(VERBS).forEach(v=>{ for(let i=0;i<6;i++) k.push("v:"+v+"|"+i); }); return k;
+}
+function maitriseCats(){
+  return {
+    voc: jaugeSrs(keysCat("voc")), mots: jaugeSrs(keysCat("mots")), conj: jaugeSrs(keysCat("conj")),
+    phr: jaugeSrs(ALL_SENTENCES.map(x=>"s:"+x).concat(keysCat("phr")))
+  };
+}
 function renderGauges(){
   const z = document.getElementById("gauges"); if(!z) return;
-  const verbKeys = []; Object.keys(VERBS).forEach(v=>{ for(let i=0;i<6;i++) verbKeys.push("v:"+v+"|"+i); });
+  const m = maitriseCats();
   const g = [
-    ["📚","Vocabulaire", jaugeSrs(CARDS.map(c=>"c:"+c.id))],
-    ["🔤","Conjugaison", jaugeSrs(verbKeys)],
-    ["🧩","Phrases", jaugeSrs(ALL_SENTENCES.map(x=>"s:"+x).concat(COMP_PHRASES.map((_,i)=>"p:"+i)))]
+    ["📚","Vocabulaire", m.voc],
+    ["🔹","Pronoms & articles", m.mots],
+    ["🔤","Conjugaison", m.conj],
+    ["🧩","Phrases", m.phr]
   ].map(([ico,nom,j])=>({ico,nom,pct:j.pct,sub:j.maitrises+"/"+j.total+" maîtrisés (≥ 21 j)"}));
   const h = (state.prono && state.prono.hist) || [];
   const pp = h.length ? Math.round(100*h.reduce((a,b)=>a+b,0)/h.length) : 0;
@@ -999,8 +1034,196 @@ function ajouterCarteMot(){
 function toast(msg){ const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(()=>t.remove(),1800); }
 (state.userCards||[]).forEach(c=>{ if(!CARDS.find(x=>x.id===c.id)) CARDS.push({id:c.id, cat:"perso", es:c.es, fr:c.fr, ctx:c.ctx}); });
 
+/* ============ SESSION MIXTE (dosage selon la maîtrise) ============ */
+const SS_CATS = {voc:{nom:"Vocabulaire",ico:"📚"}, mots:{nom:"Pronoms & articles",ico:"🔹"}, phr:{nom:"Phrases",ico:"🧩"}, conj:{nom:"Conjugaison",ico:"🔤"}};
+const SS_N = 20, SEUIL_ENTRETIEN = 80;
+let ss = null;
+function ssQuotas(N){
+  const m = maitriseCats(), cats = Object.keys(SS_CATS);
+  const info = cats.map(c=>({c, pct:m[c].pct, entretien:m[c].pct>=SEUIL_ENTRETIEN}));
+  const q = {}; cats.forEach(c=>q[c]=0);
+  const maint = info.filter(x=>x.entretien), act = info.filter(x=>!x.entretien);
+  const part = Math.min(2, Math.max(1, Math.round(N*0.08)));
+  maint.forEach(x=>q[x.c] = part);
+  let reste = N - part*maint.length;
+  const cible = act.length ? act : info;
+  const w = cible.map(x=>Math.max(0.1,(100-x.pct)/100)), tot = w.reduce((a,b)=>a+b,0);
+  const brut = w.map(x=>reste*x/tot);
+  brut.forEach((b,i)=>{ q[cible[i].c] += Math.floor(b); });
+  let manque = N - cats.reduce((a,c)=>a+q[c],0);
+  brut.map((b,i)=>({i, r:b-Math.floor(b)})).sort((a,b)=>b.r-a.r).slice(0,manque).forEach(x=>{ q[cible[x.i].c]++; });
+  return {q, info};
+}
+function srsTop(keys, n, allowNew){
+  const t = todayISO(), due = [], neu = [], rest = [];
+  keys.forEach(k=>{
+    const x = srsGet(k), nouveau = !(x.reps||x.lapses||x.last);
+    if(x.due<=t){
+      const retard = Math.round((new Date(t)-new Date(x.due))/864e5);
+      (nouveau?neu:due).push({k, p:(x.lapses||0)*2 + Math.min(retard,10)*0.3 + Math.random()*1.5});
+    } else rest.push({k, d:x.due});
+  });
+  due.sort((a,b)=>b.p-a.p); neu.sort((a,b)=>b.p-a.p); rest.sort((a,b)=>a.d<b.d?-1:1);
+  let out = due.slice(0,n).map(x=>x.k);
+  if(allowNew){
+    if(out.length<n) out = out.concat(neu.slice(0,n-out.length).map(x=>x.k));
+    if(out.length<n) out = out.concat(rest.slice(0,n-out.length).map(x=>x.k));
+  }
+  return out;
+}
+function ssConstruire(N){
+  const {q, info} = ssQuotas(N), listes = {};
+  const entretien = {}; info.forEach(x=>entretien[x.c]=x.entretien);
+  Object.keys(q).forEach(c=>{ listes[c] = srsTop(keysCat(c), q[c], !entretien[c]); });
+  let deficit = N - Object.keys(listes).reduce((a,c)=>a+listes[c].length,0);
+  info.filter(x=>!x.entretien).sort((a,b)=>a.pct-b.pct).forEach(x=>{
+    if(deficit<=0) return;
+    const plus = srsTop(keysCat(x.c), listes[x.c].length+deficit, true).filter(k=>listes[x.c].indexOf(k)<0).slice(0,deficit);
+    listes[x.c] = listes[x.c].concat(plus); deficit -= plus.length;
+  });
+  /* entrelacement : jamais deux fois la même catégorie d'affilée si possible */
+  const file = [], rest = {}; Object.keys(listes).forEach(c=>rest[c] = listes[c].slice());
+  let prec = null;
+  while(Object.keys(rest).some(c=>rest[c].length)){
+    let cands = Object.keys(rest).filter(c=>rest[c].length && c!==prec);
+    if(!cands.length) cands = Object.keys(rest).filter(c=>rest[c].length);
+    const max = Math.max(...cands.map(c=>rest[c].length));
+    const top = cands.filter(c=>rest[c].length===max);
+    const c = top[Math.floor(Math.random()*top.length)];
+    file.push({cat:c, key:rest[c].shift()}); prec = c;
+  }
+  return {file, q, info};
+}
+function planTexte(q, info){
+  return Object.keys(SS_CATS).filter(c=>q[c]>0).sort((a,b)=>q[b]-q[a]).map(c=>{
+    const x = info.find(i=>i.c===c);
+    return `${SS_CATS[c].ico} ${SS_CATS[c].nom} <b>${q[c]}</b> <i>(${x.pct} % · ${x.entretien?"entretien":x.pct<40?"à renforcer":"en progrès"})</i>`;
+  }).join("<br>");
+}
+function renderSessionCard(){
+  const z = document.getElementById("sessionPlan"); if(!z) return;
+  const {q, info} = ssQuotas(SS_N);
+  z.innerHTML = "Au programme aujourd'hui (" + SS_N + " questions) :<br>" + planTexte(q, info);
+  const fait = (state.sessionDone && state.sessionDone[parisISO()]) || 0;
+  document.getElementById("sessionDone").textContent = fait ? fait+" question(s) déjà faites aujourd'hui." : "";
+  const b = document.querySelector("#sessionCard .btn"); if(b) b.textContent = (ss && !ss.fini) ? "▶ Reprendre ma session" : "▶ Lancer ma session";
+}
+function lancerSession(){ goTab("session"); }
+function ouvrirSession(){ if(!ss || ss.fini) ssStart(SS_N); else ssRender(); }
+function ssStart(N){
+  const r = ssConstruire(N);
+  ss = {file:r.file, pos:0, ok:0, n:0, parCat:{}, fini:false};
+  document.getElementById("ssPlanTxt").innerHTML = "<b>Dosage de cette session</b><br>" + planTexte(r.q, r.info);
+  ssRender();
+}
+function ssCat(it){ return SS_CATS[it.cat]; }
+function ssRender(){
+  const body = document.getElementById("ssBody"), fb = document.getElementById("ssFb");
+  fb.innerHTML = "";
+  if(ss.pos>=ss.file.length){ ssBilan(); return; }
+  const it = ss.cur = ss.file[ss.pos]; ss.repondu = false;
+  document.getElementById("ssFill").style.width = (100*ss.pos/ss.file.length)+"%";
+  document.getElementById("ssProg").textContent = "Question " + (ss.pos+1) + "/" + ss.file.length;
+  document.getElementById("ssCat").textContent = ssCat(it).ico + " " + ssCat(it).nom;
+  const dernier = ss.pos+1>=ss.file.length;
+  ss.label = dernier ? "Voir mon bilan →" : "Suivant →";
+  if(it.cat==="voc"){
+    const c = CARDS.find(x=>"c:"+x.id===it.key), iv = srsGet(it.key).interval;
+    it.sens = (iv>=7 && Math.random()<0.5) ? "fr-es" : "es-fr"; it.c = c;
+    body.innerHTML = `<p style="font-size:1.4rem;color:var(--prune-dark);margin:6px 0;">${escHtml(it.sens==="es-fr"?c.es:c.fr)}</p>` +
+      (c.ctx && it.sens==="es-fr" ? `<p class="ctx small"><i>« ${escHtml(c.ctx)} »</i></p>` : "") +
+      `<button class="btn" onclick="ssReveler()">Voir la réponse</button>`;
+  } else if(it.cat==="conj"){
+    const [v,pi] = it.key.slice(2).split("|"); it.v = v; it.pi = +pi;
+    body.innerHTML = `<p>Conjugue <b>${v}</b> (${VERBS[v].fr}) avec <b>${PRONOUNS[it.pi]}</b></p>` +
+      `<input type="text" id="ssIn" placeholder="écris la forme conjuguée (accents facultatifs)..." autocapitalize="off" autocomplete="off" onkeydown="if(event.key==='Enter')ssVerifier()"><div style="height:10px;"></div><button class="btn" id="ssOk" onclick="ssVerifier()">Valider</button>`;
+  } else if(it.cat==="phr"){
+    const i = +it.key.slice(2), [es,fr,v,pi] = COMP_PHRASES[i]; it.i = i; it.v = v; it.pi = pi; it.es = es; it.fr = fr;
+    body.innerHTML = `<p class="small">${escHtml(fr)}</p><p style="font-size:1.15rem;margin:6px 0;">${escHtml(es)}</p><p class="small">Verbe : <b>${v}</b> (${VERBS[v].fr}), présent</p>` +
+      `<input type="text" id="ssIn" placeholder="écris le verbe conjugué (accents facultatifs)..." autocapitalize="off" autocomplete="off" onkeydown="if(event.key==='Enter')ssVerifier()"><div style="height:10px;"></div><button class="btn" id="ssOk" onclick="ssVerifier()">Valider</button>`;
+  } else {
+    const i = +it.key.slice(2), [es,fr,bon,faux,expl,cat] = PETITS[i];
+    it.i = i; it.bon = bon; it.expl = expl; it.es = es; it.fr = fr; it.opts = [bon].concat(faux).sort(()=>Math.random()-0.5);
+    body.innerHTML = `<p class="small">${escHtml(fr)}</p><p style="font-size:1.15rem;margin:6px 0;">${escHtml(es)}</p>` +
+      `<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">` + it.opts.map((o,k)=>`<button class="btn secondary" style="margin:0;text-transform:none;font-size:1.05rem;" onclick="ssChoix(${k})">${escHtml(o)}</button>`).join("") + `</div>`;
+  }
+}
+function ssCompte(ok){
+  ss.n++; if(ok) ss.ok++;
+  const c = ss.cur.cat, x = ss.parCat[c] = ss.parCat[c] || {ok:0, n:0}; x.n++; if(ok) x.ok++;
+  state.sessionDone = state.sessionDone || {}; const d = parisISO(); state.sessionDone[d] = (state.sessionDone[d]||0)+1;
+  saveState();
+}
+function ssNext(){ ss.pos++; ssRender(); }
+function ssReveler(){
+  const it = ss.cur, c = it.c, fb = document.getElementById("ssFb");
+  const rep = it.sens==="es-fr" ? c.fr : c.es, s0 = srsGet(it.key);
+  fb.innerHTML = `<div class="feedback ok"><b>${escHtml(rep)}</b></div>` +
+    (c.ctx && it.sens==="fr-es" ? `<p class="small"><i>« ${escHtml(c.ctx)} »</i></p>` : "") +
+    `<span class="pill" onclick="lirePhrase(${JSON.stringify(c.es).replace(/"/g,'&quot;')})">🔊 Écouter</span> <span class="pill mic" onclick="repeter(${JSON.stringify(c.es).replace(/"/g,'&quot;')},'ssMic')">🎤 Répéter</span><div class="mic-out" id="ssMic"></div>` +
+    `<p class="small" style="margin-top:10px;">Tu le savais comment ?</p><div class="flash-actions srs4">` +
+    [0,1,2,3].map(g=>`<button class="btn ${g===2?'':'secondary'}" onclick="ssNoteVoc(${g})">${SRS_LABELS[g]}<br><small>${srsLabelJ(srsCompute(s0,g).interval)}</small></button>`).join("") + `</div>`;
+  document.querySelector("#ssBody .btn").classList.add("hidden");
+  parler(c.es);
+}
+function ssNoteVoc(g){
+  srsGrade(ss.cur.key, g); ssCompte(g>=2); ssNext();
+}
+function ssVerifier(){
+  if(ss.repondu) return;
+  const it = ss.cur, inp = document.getElementById("ssIn"), ans = inp.value.trim().toLowerCase();
+  if(!ans) return;
+  ss.repondu = true; inp.disabled = true; document.getElementById("ssOk").classList.add("hidden");
+  const correct = VERBS[it.v].forms[it.pi].toLowerCase(), ok = plat(ans)===plat(correct);
+  const phrase = it.cat==="phr" ? it.es.replace("___", correct) : null;
+  const dit = it.cat==="phr" ? phrase : (correct.indexOf(" ")>0 ? correct : PRON_ES[it.pi]+" "+correct);
+  const fb = document.getElementById("ssFb");
+  fb.innerHTML = (ok ? `<div class="feedback ok">✓ Correct !${noteAccent(ans, correct)}` : `<div class="feedback bad">✗ La bonne forme : <b>${correct}</b>`) +
+    (phrase ? `<div class="small" style="margin-top:4px;">${escHtml(phrase)}</div>` : "") + `</div>` + (ok ? "" : explainConj(it.v, it.pi)) +
+    `<button class="btn secondary" style="margin-top:10px;" onclick="lirePhrase(${JSON.stringify(dit).replace(/"/g,'&quot;')})">🔊 Écouter</button> <span class="pill mic" onclick="repeter(${JSON.stringify(dit).replace(/"/g,'&quot;')},'ssMic')">🎤 Répéter</span><div class="mic-out" id="ssMic"></div>` +
+    srsNextHtml(it.key, ok, ss.label, "ssNext");
+  noterStat(it.v, ok);
+  if(it.cat==="conj"){
+    state.conjFaible = state.conjFaible || {}; state.conjMaitrise = state.conjMaitrise || {};
+    const cle = it.v+"|"+it.pi;
+    if(ok){ state.conjMaitrise[cle] = 1; if(state.conjFaible[cle]) state.conjFaible[cle]--; } else state.conjFaible[cle] = (state.conjFaible[cle]||0)+1;
+  } else {
+    state.compFaible = state.compFaible || {};
+    if(ok){ if(state.compFaible[it.i]) state.compFaible[it.i]--; } else state.compFaible[it.i] = (state.compFaible[it.i]||0)+1;
+  }
+  ssCompte(ok); parler(dit);
+}
+function ssChoix(k){
+  if(ss.repondu) return; ss.repondu = true;
+  const it = ss.cur, ok = it.opts[k]===it.bon;
+  const phrase = it.es.replace(/\s*\(.*\)\s*$/,"").replace("___", it.bon).replace(/\s*→.*$/,"");
+  const lire = it.es.indexOf("→")>=0 ? it.es.split("→")[1].replace("___", it.bon).trim() : phrase;
+  document.querySelectorAll("#ssBody button").forEach((b,j)=>{
+    b.disabled = true;
+    if(it.opts[j]===it.bon){ b.style.background="#e7f0e9"; b.style.borderColor="var(--ok)"; }
+    else if(j===k){ b.style.background="#f7e8e7"; b.style.borderColor="var(--bad)"; }
+  });
+  document.getElementById("ssFb").innerHTML = (ok ? `<div class="feedback ok">✓ Correct ! <b>${escHtml(it.bon)}</b>` : `<div class="feedback bad">✗ La bonne réponse : <b>${escHtml(it.bon)}</b>`) +
+    `<div class="small" style="margin-top:4px;">${escHtml(lire)} — ${escHtml(it.fr)}</div></div><div class="feedback" style="background:#f6efe9;color:var(--prune-dark);">💡 ${it.expl}</div>` +
+    `<span class="pill" onclick="lirePhrase(${JSON.stringify(lire).replace(/"/g,'&quot;')})">🔊 Écouter</span>` +
+    srsNextHtml(it.key, ok, ss.label, "ssNext");
+  state.pmStats = state.pmStats || {}; const st = state.pmStats[PETITS[it.i][5]] = state.pmStats[PETITS[it.i][5]] || {ok:0, ko:0};
+  if(ok) st.ok++; else st.ko++;
+  ssCompte(ok); parler(lire);
+}
+function ssBilan(){
+  ss.fini = true;
+  document.getElementById("ssFill").style.width = "100%";
+  document.getElementById("ssProg").textContent = "Session terminée";
+  document.getElementById("ssCat").textContent = "";
+  const lignes = Object.keys(ss.parCat).map(c=>`<li>${SS_CATS[c].ico} ${SS_CATS[c].nom} : ${ss.parCat[c].ok}/${ss.parCat[c].n}</li>`).join("");
+  document.getElementById("ssBody").innerHTML = `<p style="font-size:1.2rem;"><b>Bravo ! ${ss.ok}/${ss.n} réussis</b></p><ul class="small" style="margin:6px 0 0 18px;">${lignes}</ul>`;
+  document.getElementById("ssFb").innerHTML = `<button class="btn" style="margin-top:12px;" onclick="ssStart(SS_N)">${SS_N} de plus (le dosage se recalcule)</button><button class="btn secondary" style="margin-top:8px;" onclick="goTab('accueil')">Retour à l'accueil</button>`;
+  renderStats();
+}
+
 /* ============ NAVIGATION ============ */
-const TABS = ["accueil","cartes","conj","phrases","completer","petits","erreurs","texte","programme","conversation"];
+const TABS = ["accueil","session","cartes","conj","phrases","completer","petits","erreurs","texte","programme","conversation"];
 function goTab(name){
   TABS.forEach(t=>{
     document.getElementById("tab-"+t).classList.toggle("hidden", t!==name);
@@ -1010,6 +1233,7 @@ function goTab(name){
   const idx = TABS.indexOf(name);
   if(btns[idx]) btns[idx].classList.add("active");
   if(name==="accueil") renderStats();
+  if(name==="session") ouvrirSession();
   if(name==="texte"){ const ti = document.getElementById("txtIn"); if(!ti.value && state.texteSaisi) ti.value = state.texteSaisi; }
   if(name==="cartes") initDeck();
   if(name==="conj") startConjSerie();
@@ -1043,7 +1267,7 @@ function renderStats(){
     <div class="stat"><div class="num">${masteredCount}/${CARDS.length}</div><div class="lbl">maîtrisés</div></div>
     <div class="stat"><div class="num">${daysDoneCount}/30</div><div class="lbl">jours faits</div></div>
   `;
-  renderGauges(); majSoir();
+  renderGauges(); majSoir(); renderSessionCard();
   const di = dayIndexCurrent();
   document.getElementById("todayTopic").innerHTML = `<b>Jour ${di+1}</b> — ${PROGRAM[di]}`;
   document.getElementById("blockRow").innerHTML = [
@@ -1465,12 +1689,7 @@ let pmSerie = {n:0, ok:0, rates:[]}, pmCur = null;
 function startPmSerie(){ pmSerie = {n:0, ok:0, rates:[]}; newPm(); renderPmStats(); }
 function newPm(){
   if(pmSerie.n >= PM_SERIE){ showPmBilan(); return; }
-  state.pmFaible = state.pmFaible || {};
-  const faibles = Object.keys(state.pmFaible).filter(k=>state.pmFaible[k]>0);
-  let i;
-  if(faibles.length && Math.random() < 0.4){ i = +faibles[Math.floor(Math.random()*faibles.length)]; }
-  else { i = Math.floor(Math.random()*PETITS.length); }
-  if(pmCur && i === pmCur.i) i = (i+1) % PETITS.length;
+  const i = +srsPickKey(PETITS.map((_,k)=>"m:"+k), pmCur ? "m:"+pmCur.i : null).slice(2);
   const [es, fr, bon, faux, expl, cat] = PETITS[i];
   const opts = [bon].concat(faux).sort(()=>Math.random()-0.5);
   pmCur = {i, es, fr, bon, expl, cat, opts, done:false};
@@ -1498,7 +1717,7 @@ function checkPm(k){
     `<div class="small" style="margin-top:4px;">${lire} — ${fr}</div></div>` +
     `<div class="feedback" style="background:#f6efe9;color:var(--prune-dark);">💡 ${pmCur.expl}</div>` +
     `<button class="btn secondary" style="margin-top:10px;margin-right:8px;" onclick="lirePhrase(${JSON.stringify(lire).replace(/"/g,'&quot;')})">🔊 Écouter</button>` +
-    `<button class="btn" style="margin-top:10px;" onclick="newPm()">${pmSerie.n+1>=PM_SERIE ? "Voir mon bilan →" : "Suivant →"}</button>`;
+    srsNextHtml("m:"+pmCur.i, ok, pmSerie.n+1>=PM_SERIE ? "Voir mon bilan →" : "Suivant →", "newPm");
   document.querySelectorAll("#pmOptions button").forEach((b,j)=>{
     b.disabled = true;
     if(pmCur.opts[j]===pmCur.bon){ b.style.background="#e7f0e9"; b.style.borderColor="var(--ok)"; }
