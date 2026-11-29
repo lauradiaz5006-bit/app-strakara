@@ -560,12 +560,17 @@ function newConjQuestion(){
   document.getElementById("conjFeedback").innerHTML = "";
   document.getElementById("conjValidateBtn").classList.remove("hidden");
 }
+/* Compare sans tenir compte des accents ni des majuscules (clavier français : accents espagnols difficiles à taper) */
+const plat = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[¿¡?!.,;]/g,"").replace(/\s+/g," ").trim().toLowerCase();
+function noteAccent(ans, correct){
+  return (ans !== correct) ? `<div class="small" style="margin-top:4px;">Avec les accents : <b>${correct}</b></div>` : "";
+}
 function checkConjAnswer(){
   const ans = document.getElementById("conjAnswer").value.trim().toLowerCase();
   const correct = VERBS[conjCurrent.v].forms[conjCurrent.pi].toLowerCase();
   const fb = document.getElementById("conjFeedback");
-  if(ans === correct){
-    fb.innerHTML = `<div class="feedback ok">✓ Correct !</div>`;
+  if(plat(ans) === plat(correct)){
+    fb.innerHTML = `<div class="feedback ok">✓ Correct !${noteAccent(ans, correct)}</div>`;
     state.conjScore[0]++;
   } else {
     fb.innerHTML = `<div class="feedback bad">✗ La bonne réponse était : <b>${correct}</b></div>` +
@@ -641,8 +646,8 @@ function checkErrAnswer(){
   const ans = document.getElementById("errAnswer").value.trim().toLowerCase();
   const correct = errCurrent[1].toLowerCase();
   const fb = document.getElementById("errFeedback");
-  if(ans === correct){
-    fb.innerHTML = `<div class="feedback ok">✓ Correct !</div>`;
+  if(plat(ans) === plat(correct)){
+    fb.innerHTML = `<div class="feedback ok">✓ Correct !${noteAccent(ans, correct)}</div>`;
   } else {
     fb.innerHTML = `<div class="feedback bad">✗ Réponse attendue : <b>${errCurrent[1]}</b></div>`;
   }
