@@ -210,6 +210,7 @@
     <div class="card">
       <h2 class="section-title"><span class="dot"></span>Mes compétences</h2>
       <div id="gauges">—</div>
+      <p class="small" style="margin:0;">Barre claire : éléments déjà vus · barre foncée : maîtrise (intervalle vers 21 jours).</p>
     </div>
     <div class="card">
       <h2 class="section-title"><span class="dot"></span>Aujourd'hui</h2>
@@ -676,7 +677,36 @@ function srsCompute(s, g){
   }
   return {interval, ease, lapses};
 }
+/* mémoire récente : évite de reproposer la même carte / le même verbe trop vite */
+const RECENT_CLES = 40, RECENT_VERBES = 8, RECENT_HEURES = 4;
+function verbOf(k){
+  if(k[0]==="v") return k.slice(2).split("|")[0];
+  if(k[0]==="p") return COMP_PHRASES[+k.slice(2)] ? COMP_PHRASES[+k.slice(2)][2] : null;
+  return null;
+}
+function noterRecent(k){
+  state.recents = state.recents || [];
+  state.recents.push({k, t:Date.now()});
+  if(state.recents.length>150) state.recents.shift();
+}
+function bloque(k){
+  const R = state.recents || []; if(!R.length) return false;
+  if(R.slice(-RECENT_CLES).some(r=>r.k===k)) return true;
+  const now = Date.now();
+  if(R.some(r=>r.k===k && now-r.t < RECENT_HEURES*3600e3)) return true;
+  const v = verbOf(k);
+  return !!(v && R.slice(-RECENT_VERBES).some(r=>verbOf(r.k)===v));
+}
+function penaliteVerbe(k){
+  const v = verbOf(k); if(!v) return 0;
+  const now = Date.now();
+  return 0.8 * (state.recents||[]).filter(r=>now-r.t<24*3600e3 && verbOf(r.k)===v).length;
+}
+function srsPriorite(k, x, retard, nouveau){
+  return Math.min(x.lapses||0,3)*1.2 + Math.min(retard,10)*0.3 + (nouveau?0.8:0) + Math.random()*2.5 - penaliteVerbe(k);
+}
 function srsGrade(key, g){
+  noterRecent(key);
   const s = srsGet(key), n = srsCompute(s, g);
   state.srs[key] = s;
   s.interval = n.interval; s.ease = n.ease; s.lapses = n.lapses;
@@ -686,17 +716,19 @@ function srsGrade(key, g){
 function srsLabelJ(j){ return j<=1 ? "1 j" : j<30 ? j+" j" : Math.round(j/30)+" mois"; }
 /* choisit la prochaine clé : échues d'abord, les plus ratées et les plus en retard en priorité */
 function srsPickKey(keys, exclude){
-  const t = todayISO(), cand = [];
+  const t = todayISO(); let cand = [];
   keys.forEach(k=>{
     if(k===exclude) return;
-    const s = srsGet(k);
-    if(s.due<=t){
-      const retard = Math.round((new Date(t)-new Date(s.due))/864e5);
-      cand.push({k, p:(s.lapses||0)*2 + Math.min(retard,10)*0.3 + (s.reps?0:0.8) + Math.random()*1.5});
+    const x = srsGet(k);
+    if(x.due<=t){
+      const retard = Math.round((new Date(t)-new Date(x.due))/864e5);
+      cand.push({k, p:srsPriorite(k, x, retard, !(x.reps||x.lapses||x.last)), b:bloque(k)});
     }
   });
+  const libres = cand.filter(c=>!c.b); if(libres.length) cand = libres;
   if(cand.length){ cand.sort((a,b)=>b.p-a.p); return cand[0].k; }
-  const rest = keys.filter(k=>k!==exclude).sort((a,b)=>srsGet(a).due<srsGet(b).due?-1:1).slice(0,5);
+  let rest = keys.filter(k=>k!==exclude); const ok = rest.filter(k=>!bloque(k)); if(ok.length) rest = ok;
+  rest = rest.sort((a,b)=>srsGet(a).due<srsGet(b).due?-1:1).slice(0,5);
   return rest[Math.floor(Math.random()*rest.length)] || keys[0];
 }
 function srsNextHtml(key, ok, label, fn){
@@ -794,9 +826,19 @@ function repeterForme(v,i,outId){ const f = VERBS[v].forms[i]; repeter(f.indexOf
 /* ============ JAUGES PAR COMPÉTENCE ============ */
 /* maîtrise d'un élément = intervalle / 21 jours (plafonné à 1) ; "maîtrisé" = intervalle ≥ 21 jours */
 function jaugeSrs(keys){
-  let somme = 0, maitrises = 0;
-  keys.forEach(k=>{ const iv = srsGet(k).interval; somme += Math.min(1, iv/21); if(iv>=21) maitrises++; });
-  return {pct: keys.length ? Math.round(100*somme/keys.length) : 0, maitrises, total: keys.length};
+  let somme = 0, maitrises = 0, vus = 0, cours = 0;
+  keys.forEach(k=>{
+    const x = srsGet(k), iv = x.interval, vu = !!(x.reps||x.lapses||x.last);
+    somme += Math.min(1, iv/21); if(vu){ vus++; if(iv>=21) maitrises++; else cours++; }
+  });
+  const n = keys.length;
+  return {pct: n ? Math.round(100*somme/n) : 0, pctFin: n ? Math.round(1000*somme/n)/10 : 0, vus, cours, maitrises, total: n, pctVus: n ? Math.round(100*vus/n) : 0, nouveaux: n-vus};
+}
+function aRevoirTotal(){
+  const t = todayISO(); let a = 0, nouv = 0, vus = 0;
+  const cles = keysCat("voc").concat(keysCat("mots"), keysCat("conj"), keysCat("phr"), ALL_SENTENCES.map(x=>"s:"+x));
+  cles.forEach(k=>{ const x = srsGet(k), vu = !!(x.reps||x.lapses||x.last); if(vu){ vus++; if(x.due<=t) a++; } else nouv++; });
+  return {a, nouv, vus};
 }
 function keysCat(c){
   if(c==="voc") return CARDS.map(x=>"c:"+x.id);
@@ -818,11 +860,11 @@ function renderGauges(){
     ["🔹","Pronoms & articles", m.mots],
     ["🔤","Conjugaison", m.conj],
     ["🧩","Phrases", m.phr]
-  ].map(([ico,nom,j])=>({ico,nom,pct:j.pct,sub:j.maitrises+"/"+j.total+" maîtrisés (≥ 21 j)"}));
+  ].map(([ico,nom,j])=>({ico,nom,pct:j.pctFin,vus:j.pctVus,sub:j.vus+" vus · "+j.cours+" en cours · "+j.maitrises+" maîtrisés · "+j.nouveaux+" nouveaux"}));
   const h = (state.prono && state.prono.hist) || [];
   const pp = h.length ? Math.round(100*h.reduce((a,b)=>a+b,0)/h.length) : 0;
-  g.push({ico:"🎤", nom:"Prononciation", pct:pp, sub: h.length ? "réussite sur tes "+h.length+" derniers essais" : "pas encore d'essai — appuie sur 🎤"});
-  z.innerHTML = g.map(x=>`<div class="gauge"><div class="row"><span>${x.ico} ${x.nom}</span><b>${x.pct} %</b></div><div class="progress-track" style="margin:4px 0 2px;"><div class="progress-fill" style="width:${x.pct}%"></div></div><div class="sub">${x.sub}</div></div>`).join("");
+  g.push({ico:"🎤", nom:"Prononciation", pct:pp, vus:pp, sub: h.length ? "réussite sur tes "+h.length+" derniers essais" : "pas encore d'essai — appuie sur 🎤"});
+  z.innerHTML = g.map(x=>`<div class="gauge"><div class="row"><span>${x.ico} ${x.nom}</span><b>${x.pct} %</b></div><div class="progress-track" style="margin:4px 0 2px;position:relative;"><div class="progress-fill" style="position:absolute;left:0;top:0;height:100%;width:${x.vus}%;opacity:.3"></div><div class="progress-fill" style="position:absolute;left:0;top:0;height:100%;width:${x.pct}%"></div></div><div class="sub">${x.sub}</div></div>`).join("");
 }
 
 /* ============ TEMPS PASSÉ, SÉRIE, HEATMAP, PAUSE ============ */
@@ -1060,10 +1102,10 @@ function srsTop(keys, n, allowNew){
     const x = srsGet(k), nouveau = !(x.reps||x.lapses||x.last);
     if(x.due<=t){
       const retard = Math.round((new Date(t)-new Date(x.due))/864e5);
-      (nouveau?neu:due).push({k, p:(x.lapses||0)*2 + Math.min(retard,10)*0.3 + Math.random()*1.5});
-    } else rest.push({k, d:x.due});
+      (nouveau?neu:due).push({k, p:srsPriorite(k, x, retard, nouveau) - (bloque(k)?50:0)});
+    } else rest.push({k, d:x.due, b:bloque(k)});
   });
-  due.sort((a,b)=>b.p-a.p); neu.sort((a,b)=>b.p-a.p); rest.sort((a,b)=>a.d<b.d?-1:1);
+  due.sort((a,b)=>b.p-a.p); neu.sort((a,b)=>b.p-a.p); rest.sort((a,b)=>(a.b-b.b) || (a.d<b.d?-1:1));
   let out = due.slice(0,n).map(x=>x.k);
   if(allowNew){
     if(out.length<n) out = out.concat(neu.slice(0,n-out.length).map(x=>x.k));
@@ -1074,11 +1116,13 @@ function srsTop(keys, n, allowNew){
 function ssConstruire(N){
   const {q, info} = ssQuotas(N), listes = {};
   const entretien = {}; info.forEach(x=>entretien[x.c]=x.entretien);
-  Object.keys(q).forEach(c=>{ listes[c] = srsTop(keysCat(c), q[c], !entretien[c]); });
+  const parVerbe = {}, CAP_VERBE = 2;
+  const capVerbes = l=>l.filter(k=>{ const v = verbOf(k); if(!v) return true; if((parVerbe[v]||0)>=CAP_VERBE) return false; parVerbe[v] = (parVerbe[v]||0)+1; return true; });
+  Object.keys(q).forEach(c=>{ listes[c] = capVerbes(srsTop(keysCat(c), q[c]+(c==="conj"||c==="phr"?6:0), !entretien[c])).slice(0,q[c]); });
   let deficit = N - Object.keys(listes).reduce((a,c)=>a+listes[c].length,0);
   info.filter(x=>!x.entretien).sort((a,b)=>a.pct-b.pct).forEach(x=>{
     if(deficit<=0) return;
-    const plus = srsTop(keysCat(x.c), listes[x.c].length+deficit, true).filter(k=>listes[x.c].indexOf(k)<0).slice(0,deficit);
+    const plus = capVerbes(srsTop(keysCat(x.c), listes[x.c].length+deficit+8, true).filter(k=>listes[x.c].indexOf(k)<0)).slice(0,deficit);
     listes[x.c] = listes[x.c].concat(plus); deficit -= plus.length;
   });
   /* entrelacement : jamais deux fois la même catégorie d'affilée si possible */
@@ -1092,7 +1136,20 @@ function ssConstruire(N){
     const c = top[Math.floor(Math.random()*top.length)];
     file.push({cat:c, key:rest[c].shift()}); prec = c;
   }
-  return {file, q, info};
+  return {file: espacerVerbes(file), q, info};
+}
+function espacerVerbes(file){
+  const out = [], rest = file.slice();
+  while(rest.length){
+    const rv = out.slice(-7).map(x=>verbOf(x.key)).filter(Boolean), derniere = out.length ? out[out.length-1].cat : null;
+    const okV = x=>{ const v = verbOf(x.key); return !(v && rv.indexOf(v)>=0); };
+    let i = rest.findIndex(x=>okV(x) && x.cat!==derniere);
+    if(i<0) i = rest.findIndex(okV);
+    if(i<0) i = rest.findIndex(x=>x.cat!==derniere);
+    if(i<0) i = 0;
+    out.push(rest.splice(i,1)[0]);
+  }
+  return out;
 }
 function planTexte(q, info){
   return Object.keys(SS_CATS).filter(c=>q[c]>0).sort((a,b)=>q[b]-q[a]).map(c=>{
@@ -1259,7 +1316,7 @@ function dayIndexCurrent(){
   return Math.min(i,29);
 }
 function renderStats(){
-  const due = dueCount();
+  const rv = aRevoirTotal(), due = rv.a;
   const masteredCount = CARDS.filter(c=>srsGet("c:"+c.id).interval>=21).length;
   const daysDoneCount = Object.keys(state.daysDone).length;
   document.getElementById("statRow").innerHTML = `
@@ -1274,8 +1331,8 @@ function renderStats(){
     ["🔁","Révision","10 min"],["📖","Grammaire","15 min"],["🎧","Écoute","10 min"],
     ["💬","Conversation","20 min"],["✅","Bilan","5 min"]
   ].map(b=>`<div class="pill">${b[0]} ${b[1]} · ${b[2]}</div>`).join("");
-  document.getElementById("dueFill").style.width = Math.min(100, (due/CARDS.length)*100)+"%";
-  document.getElementById("dueText").textContent = due>0 ? due+" carte(s) t'attendent aujourd'hui." : "Aucune carte due — bravo, tu es à jour !";
+  document.getElementById("dueFill").style.width = rv.vus ? Math.min(100, (due/rv.vus)*100)+"%" : "0%";
+  document.getElementById("dueText").textContent = (due>0 ? due+" élément(s) à revoir aujourd'hui (cartes, verbes, phrases, mots)" : "Rien à revoir pour l'instant — bravo, tu es à jour !") + " · " + rv.nouv + " nouveaux à découvrir.";
 }
 
 /* ============ FLASHCARDS ============ */
