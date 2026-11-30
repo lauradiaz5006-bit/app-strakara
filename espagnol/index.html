@@ -1895,7 +1895,7 @@ function evalLibre(att, sai){
   [att].concat(ALTS[att]||[]).forEach(c=>{
     const A = tokensLibre(c), As = A.join(" ");
     /* « tu » / « el » tapés sans accent (tú / él) quand la phrase n'a pas ce mot : on les ignore */
-    const H = H0.filter(w=>!((w==="tu"||w==="el") && A.indexOf(w)<0)), Hs = H.join(" ");
+    const H = H0.filter((w,i)=>!((w==="tu"||w==="el") && (i===0||i===H0.length-1) && A.indexOf(w)<0)), Hs = H.join(" ");
     const ratio = 1 - lev(As,Hs)/Math.max(As.length,Hs.length,1);
     const part = A.filter(w=>H.indexOf(w)>=0).length/Math.max(A.length,1);
     const niveau = As===Hs ? 2 : (ratio>=0.78 || part>=0.75) ? 1 : 0;
@@ -1915,19 +1915,111 @@ function diffLibreHtml(e, saisi){
   const tu = saisi.trim().split(/\s+/).filter(Boolean).map(w=>{ const pw = plat(w); const bon = pw && (A.indexOf(pw)>=0 || PRON_DROP.indexOf(pw)>=0 || /^(tú|él)$/i.test(w.replace(/[¿¡?!.,;]/g,""))); return bon ? escHtml(w) : `<span class="w-ko">${escHtml(w)}</span>`; }).join(" ");
   return `<p class="small" style="margin-top:6px;">Tu as écrit : « ${tu||"…"} »</p><p class="small">Attendu : ${mots}</p>`;
 }
+
+/* ---- explications : le « pourquoi » de chaque phrase + diagnostic mot à mot ---- */
+const SENT_NOTES = {
+  "¿Cómo te llamas?":"« te llamas » : verbe pronominal llamarse, le petit mot « te » va avec tú. Les signes ¿ ? encadrent la question.",
+  "Me llamo Laura":"« me llamo » : llamarse (s'appeler), « me » va avec yo. On ne dit pas « yo » : le verbe suffit.",
+  "¿De dónde eres?":"« ser de » dit l'origine : eres = tú du verbe ser. « dónde » (où) prend un accent dans une question.",
+  "Soy de Francia":"« soy de » = ser de, pour dire d'où l'on vient (≠ « estoy en » = où l'on se trouve).",
+  "Vivo en Francia":"vivo = vivir, yo. « en » pour le lieu où l'on vit.",
+  "¿Cuántos años tienes?":"On demande l'âge avec tener (avoir) : tienes = tú. « cuántos » (accent) s'accorde avec « años » (masculin pluriel).",
+  "Tengo treinta y ocho años":"L'âge se dit avec tener (tengo), pas avec ser. Nombres : treinta y ocho (« y » entre dizaines et unités).",
+  "¿Tienes hijos?":"tienes = tener, tú. « hijos » : masculin pluriel (enfants), sans article.",
+  "Tengo tres hijos":"tengo = tener, yo. Après un nombre, pas d'article : tres hijos.",
+  "No tengo hijos":"« no » se place devant le verbe pour nier : no tengo. Pas d'article après la négation : hijos.",
+  "Pronto cumplo siete años":"cumplir años = avoir / fêter un âge. cumplo = yo. « pronto » = bientôt.",
+  "Tengo tiempo":"tengo = tener (avoir), yo. « avoir du temps » = tener tiempo, sans article.",
+  "No tengo tiempo":"« no » devant le verbe ; pas d'article ni de « de » : no tengo tiempo.",
+  "No tengo mucho tiempo hoy":"« mucho » s'accorde avec tiempo (masculin singulier). « hoy » = aujourd'hui.",
+  "Quiero aprender español":"quiero = querer, yo, suivi de l'infinitif aprender. « español » sans article.",
+  "Quiero hablar español":"quiero + infinitif (hablar). On dit « hablar español » sans article.",
+  "Puedo practicar hoy":"puedo = poder (o→ue sauf nosotros/vosotros… ici yo = puedo) + infinitif practicar.",
+  "Puedo estudiar ahora":"puedo + infinitif estudiar ; « ahora » = maintenant.",
+  "¿Cómo se dice... en español?":"« se dice » = on dit (« se » impersonnel). « cómo » (comment) prend un accent ; ¿ ? encadrent la question.",
+  "Quiero abrir las persianas":"quiero + infinitif abrir. « las persianas » : féminin pluriel → las.",
+  "Me encanta comer frutas y verduras":"« me encanta » : « à moi ça plaît » (comme gustar), au singulier devant un infinitif. frutas / verduras : féminin pluriel, sans article.",
+  "Me encanta bailar bajo la lluvia":"me encanta + infinitif (bailar). « bajo » = sous, « la lluvia » = la pluie (féminin).",
+  "Escucho a mi mamá":"« a » obligatoire devant une personne complément (a mi mamá). mi = ma (un seul objet, pas de s).",
+  "No escucho a mi mamá":"« no » devant le verbe. « a » reste obligatoire devant une personne.",
+  "Hablo español":"hablo = hablar, yo. Pas d'article devant le nom d'une langue.",
+  "Como frutas":"como = comer, yo. frutas : féminin pluriel, sans article.",
+  "Comes verduras":"comes = comer, tú.",
+  "Vivimos en Francia":"vivimos = vivir, nosotros."
+};
+const GRAM = {
+  mi:"mon / ma (un seul objet)", mis:"mes (plusieurs objets)", tu:"ton / ta", tus:"tes", su:"son / sa / leur", sus:"ses / leurs",
+  nuestro:"notre (masc.)", nuestra:"notre (fém.)", nuestros:"nos (masc.)", nuestras:"nos (fém.)",
+  el:"le (masculin singulier)", la:"la (féminin singulier)", los:"les (masculin pluriel)", las:"les (féminin pluriel)",
+  un:"un (masculin)", una:"une (féminin)", unos:"des (masculin)", unas:"des (féminin)", al:"à + le (a + el)", del:"de + le (de + el)",
+  a:"à ; et aussi obligatoire devant une personne complément (escucho a mi mamá)", de:"de / d'origine (soy de Francia)", en:"en / dans (lieu où l'on est ou vit)",
+  con:"avec", y:"et", no:"ne … pas (se place devant le verbe)", me:"me / m' (va avec yo)", te:"te / t' (va avec tú)", se:"se (él, ella, ellos, ellas)",
+  nos:"nous (va avec nosotros)", os:"vous (va avec vosotros)", lo:"le (objet masculin)", le:"à lui / à elle", mucho:"beaucoup (s'accorde)", muy:"très (invariable)",
+  hoy:"aujourd'hui", ahora:"maintenant", pronto:"bientôt", bajo:"sous"
+};
+function formesVerbe(){
+  if(window.__formes) return window.__formes;
+  const m = {}; Object.keys(VERBS).forEach(v=>VERBS[v].forms.forEach((f,i)=>{ if(f.indexOf(" ")<0){ const k = plat(f); (m[k] = m[k]||[]).push({v,i}); } }));
+  return window.__formes = m;
+}
+function traduireLocal(w){
+  const b = motsConnusBase()[w]; if(b && b.fr) return b.fr;
+  const c = CARDS.find(x=>texteAttendu(x.es).toLowerCase()===w); return c ? c.fr : "";
+}
+function explicationMot(attOrig, saisiTok){
+  const pw = plat(attOrig), F = formesVerbe();
+  const fe = F[pw], fs = saisiTok ? F[saisiTok] : null;
+  const fr = traduireLocal(attOrig.toLowerCase().replace(/[¿¡?!.,;]/g,""));
+  if(saisiTok){
+    if(GRAM[pw] && GRAM[saisiTok]) return `Au lieu de « ${escHtml(saisiTok)} » (${GRAM[saisiTok]}), il faut <b>${escHtml(attOrig)}</b> : ${GRAM[pw]}.`;
+    if(lev(pw, saisiTok)<=2 && !(fe&&fs)) return `« ${escHtml(saisiTok)} » : orthographe — le mot s'écrit <b>${escHtml(attOrig)}</b>${fr?" ("+escHtml(fr)+")":""}.`;
+    if(fe && fs){
+      const e0 = fe[0], s0 = fs[0];
+      if(e0.v===s0.v) return `« ${escHtml(saisiTok)} » est la forme de <b>${escHtml(s0.v)}</b> pour <b>${PRONOUNS[s0.i].toLowerCase()}</b> ; ici on veut <b>${PRONOUNS[e0.i].toLowerCase()}</b> → <b>${escHtml(attOrig)}</b>.`;
+      return `« ${escHtml(saisiTok)} » vient de <b>${escHtml(s0.v)}</b> (${escHtml(VERBS[s0.v].fr)}) ; ici il faut <b>${escHtml(attOrig)}</b>, de <b>${escHtml(e0.v)}</b> (${escHtml(VERBS[e0.v].fr)}), ${PRONOUNS[e0.i].toLowerCase()}.`;
+    }
+    if(GRAM[pw]) return `Au lieu de « ${escHtml(saisiTok)} », il faut <b>${escHtml(attOrig)}</b> : ${GRAM[pw]}.`;
+    return `Au lieu de « ${escHtml(saisiTok)} », on attend <b>${escHtml(attOrig)}</b>${fr?" ("+escHtml(fr)+")":""}.`;
+  }
+  if(GRAM[pw]) return `Il manque <b>${escHtml(attOrig)}</b> : ${GRAM[pw]}.`;
+  if(fe) return `Il manque <b>${escHtml(attOrig)}</b> (forme de ${escHtml(fe[0].v)}, ${PRONOUNS[fe[0].i].toLowerCase()}).`;
+  return `Il manque <b>${escHtml(attOrig)}</b>${fr?" ("+escHtml(fr)+")":""}.`;
+}
+function expliquerEcart(att, saisi, e){
+  const A = tokensLibre(e.cand), H = e.H.slice();
+  const orig = e.cand.replace(/[¿¡?!]/g,"").split(/\s+/).filter(Boolean).filter(w=>{ const b = plat(w); return b && PRON_DROP.indexOf(b)<0 && !/^(tú|él)$/i.test(w.replace(/[.,;]/g,"")); });
+  const manquants = orig.filter(w=>H.indexOf(plat(w))<0);
+  const exces = H.filter(w=>A.indexOf(w)<0);
+  const lignes = [], pris = {};
+  manquants.forEach(w=>{
+    let best = null, bd = 99;
+    exces.forEach(x=>{ if(pris[x]) return; const d = lev(plat(w), x); if(d<bd){ bd = d; best = x; } });
+    const u = (best!==null && (bd<=3 || (formesVerbe()[plat(w)] && formesVerbe()[best]) || (GRAM[plat(w)] && GRAM[best]) || exces.length===manquants.length)) ? best : null;
+    if(u!==null) pris[u] = 1;
+    lignes.push(explicationMot(w, u));
+  });
+  exces.forEach(x=>{ if(!pris[x]) lignes.push(`« ${escHtml(x)} » en trop : on ne le dit pas ici${GRAM[x]?" ("+escHtml(x)+" = "+GRAM[x]+")":""}.`); });
+  let html = "";
+  if(lignes.length) html += `<div class="feedback" style="background:#f6efe9;color:var(--prune-dark);"><b>Pourquoi :</b><ul style="margin:4px 0 0 18px;padding:0;">${lignes.slice(0,6).map(l=>`<li>${l}</li>`).join("")}</ul></div>`;
+  if(SENT_NOTES[att]) html += `<div class="feedback" style="background:#f6efe9;color:var(--prune-dark);">💡 ${escHtml(SENT_NOTES[att])}</div>`;
+  return html;
+}
+function accentsAretenir(att, saisi){
+  const brut = saisi.toLowerCase().replace(/[¿¡?!.,;]/g,"").split(/\s+/).filter(Boolean);
+  const mots = att.replace(/[¿¡?!.,;]/g,"").split(/\s+/).filter(w=>{ const l = w.toLowerCase(); return plat(l)!==l && brut.indexOf(plat(l))>=0 && brut.indexOf(l)<0; });
+  return mots.length ? `<p class="small">✍️ Accents à retenir : <b>${mots.map(escHtml).join(", ")}</b></p>` : "";
+}
 function libreFeedback(att, saisi, e){
   const titre = e.niveau===2 ? (e.alt ? `<div class="feedback ok">✅ Correct ! Autre formulation juste. <div class="small">Dans le cours : <b>${escHtml(att)}</b></div></div>` : `<div class="feedback ok">✅ Correct !</div>`)
               : e.niveau===1 ? `<div class="feedback" style="background:#fbf1dc;color:#8a6a1e;">⚠️ Proche — regarde l'écart.</div>`
               : `<div class="feedback bad">❌ À revoir.</div>`;
   const dit = att.replace(/[¿?]/g,"");
-  return titre + (e.niveau===2 && !e.alt ? "" : diffLibreHtml(e, saisi)) +
+  return titre + (e.niveau===2 && !e.alt ? "" : diffLibreHtml(e, saisi)) + (e.niveau<2 ? expliquerEcart(att, saisi, e) : "") + accentsAretenir(att, saisi) +
     `<p style="margin-top:8px;"><span class="pill" onclick="lirePhrase(${JSON.stringify(dit).replace(/"/g,'&quot;')})">🔊 Écouter</span> <span class="pill mic" onclick="repeter(${JSON.stringify(att).replace(/"/g,'&quot;')},'__OUT__')">🎤 Répéter</span></p>`;
 }
 function modeSuivant(key){
   state.phrMode = state.phrMode || {};
-  const prec = state.phrMode[key] || state.phrDernier;
-  const m = prec === "blocs" ? "libre" : "blocs";
-  state.phrMode[key] = m; state.phrDernier = m; return m;
+  return "libre";   /* plus de blocs de mots : c'est toi qui écris toute la phrase */
 }
 function nextPhrase(){
   const s = srsPickKey(ALL_SENTENCES.map(x=>"s:"+x), phraseState.target ? "s:"+phraseState.target : null).slice(2);
