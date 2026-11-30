@@ -371,17 +371,20 @@
 
   <!-- PHRASES -->
   <section id="tab-phrases" class="hidden">
-    <h2 class="section-title"><span class="dot"></span>Construis la phrase</h2>
+    <h2 class="section-title"><span class="dot"></span><span id="phraseTitle">Construis la phrase</span></h2>
     <p class="small" id="phraseTarget"></p>
-    <div class="card">
+    <div class="card" id="phraseBlocs">
       <div class="built-sentence" id="builtSentence"></div>
       <div id="wordBank"></div>
     </div>
+    <div class="card hidden" id="phraseLibre">
+      <input type="text" id="phraseIn" placeholder="écris toute la phrase en espagnol (accents facultatifs)..." autocapitalize="off" autocomplete="off" onkeydown="if(event.key==='Enter')checkLibre()">
+      <div style="height:10px;"></div>
+      <button class="btn" id="phraseOk" onclick="checkLibre()">Valider</button>
+    </div>
     <div class="pill-row">
-      <div class="pill" onclick="checkPhrase()">✓ Vérifier</div>
-      <div class="pill" onclick="resetPhrase()">↺ Effacer</div>
-      <div class="pill" onclick="lirePhraseCible()">🔊 Écouter</div>
-      <div class="pill mic" onclick="repeter(phraseState.target,'micPhrase')">🎤 Répéter</div>
+      <span id="phraseBlocBtns"><div class="pill" onclick="checkPhrase()">✓ Vérifier</div> <div class="pill" onclick="resetPhrase()">↺ Effacer</div></span>
+      <span id="phraseAide"><div class="pill" onclick="lirePhraseCible()">🔊 Écouter</div> <div class="pill mic" onclick="repeter(phraseState.target,'micPhrase')">🎤 Répéter</div></span>
       <div class="pill" onclick="nextPhrase()">Suivante →</div>
     </div>
     <div id="phraseFeedback"></div>
@@ -738,10 +741,18 @@ function srsNextHtml(key, ok, label, fn){
   return `<p class="small" style="margin-top:10px;">C'était comment ? <i>(ça règle quand ça reviendra)</i></p><div class="flash-actions srs4">` +
     [1,2,3].map(g=>`<button class="btn ${g===2?'':'secondary'}" onclick="srsPick(${g})">${SRS_LABELS[g]}<br><small>${srsLabelJ(srsCompute(s,g).interval)}</small></button>`).join("") + `</div>`;
 }
+/* niveau : 2 = juste, 1 = proche (Encore / Difficile), 0 = faux (Encore automatique) */
+function srsNextHtmlN(key, niveau, label, fn){
+  if(niveau===0) return srsNextHtml(key, false, label, fn);
+  const x = srsGet(key); srsPending = {key, fn, encore: niveau===1};
+  const gs = niveau===2 ? [1,2,3] : [0,1];
+  return `<p class="small" style="margin-top:10px;">${niveau===1?"Proche, mais pas exact. ":""}C'était comment ? <i>(ça règle quand ça reviendra)</i></p><div class="flash-actions srs4">` +
+    gs.map(g=>`<button class="btn ${g===2?'':'secondary'}" onclick="srsPick(${g})">${SRS_LABELS[g]}<br><small>${srsLabelJ(srsCompute(x,g).interval)}</small></button>`).join("") + `</div>`;
+}
 function srsPick(g){
   const p = srsPending; if(!p) return;
   srsPending = null;
-  if(g>0) srsGrade(p.key, g);
+  if(g>0 || p.encore) srsGrade(p.key, g);
   saveState(); window[p.fn]();
 }
 /* ============ AUDIO ============ */
@@ -1080,6 +1091,10 @@ function toast(msg){ const t = document.createElement("div"); t.className = "toa
 const SS_CATS = {voc:{nom:"Vocabulaire",ico:"📚"}, mots:{nom:"Pronoms & articles",ico:"🔹"}, phr:{nom:"Phrases",ico:"🧩"}, conj:{nom:"Conjugaison",ico:"🔤"}};
 const SS_N = 20, SEUIL_ENTRETIEN = 80;
 let ss = null;
+function keysSession(c){
+  if(c==="phr") return keysCat("phr").concat(ALL_SENTENCES.map(x=>"s:"+x));
+  return keysCat(c);
+}
 function ssQuotas(N){
   const m = maitriseCats(), cats = Object.keys(SS_CATS);
   const info = cats.map(c=>({c, pct:m[c].pct, entretien:m[c].pct>=SEUIL_ENTRETIEN}));
@@ -1118,11 +1133,15 @@ function ssConstruire(N){
   const entretien = {}; info.forEach(x=>entretien[x.c]=x.entretien);
   const parVerbe = {}, CAP_VERBE = 2;
   const capVerbes = l=>l.filter(k=>{ const v = verbOf(k); if(!v) return true; if((parVerbe[v]||0)>=CAP_VERBE) return false; parVerbe[v] = (parVerbe[v]||0)+1; return true; });
-  Object.keys(q).forEach(c=>{ listes[c] = capVerbes(srsTop(keysCat(c), q[c]+(c==="conj"||c==="phr"?6:0), !entretien[c])).slice(0,q[c]); });
+  Object.keys(q).forEach(c=>{ listes[c] = capVerbes(srsTop(keysSession(c), q[c]+(c==="conj"||c==="phr"?6:0), !entretien[c])).slice(0,q[c]); });
+  /* phrases : au moins 40 % de phrases entières (blocs / traduction libre) pour varier les formats */
+  { const sk = listes.phr.filter(k=>k[0]==="s").length, vise = Math.min(Math.ceil(listes.phr.length*0.4), ALL_SENTENCES.length);
+    if(sk<vise){ const plus = srsTop(ALL_SENTENCES.map(x=>"s:"+x), vise, true).filter(k=>listes.phr.indexOf(k)<0).slice(0,vise-sk);
+      const pk = listes.phr.filter(k=>k[0]==="p"); listes.phr = listes.phr.filter(k=>k[0]==="s").concat(plus, pk.slice(0, Math.max(0,listes.phr.length-sk-plus.length))); } }
   let deficit = N - Object.keys(listes).reduce((a,c)=>a+listes[c].length,0);
   info.filter(x=>!x.entretien).sort((a,b)=>a.pct-b.pct).forEach(x=>{
     if(deficit<=0) return;
-    const plus = capVerbes(srsTop(keysCat(x.c), listes[x.c].length+deficit+8, true).filter(k=>listes[x.c].indexOf(k)<0)).slice(0,deficit);
+    const plus = capVerbes(srsTop(keysSession(x.c), listes[x.c].length+deficit+8, true).filter(k=>listes[x.c].indexOf(k)<0)).slice(0,deficit);
     listes[x.c] = listes[x.c].concat(plus); deficit -= plus.length;
   });
   /* entrelacement : jamais deux fois la même catégorie d'affilée si possible */
@@ -1194,6 +1213,18 @@ function ssRender(){
     const [v,pi] = it.key.slice(2).split("|"); it.v = v; it.pi = +pi;
     body.innerHTML = `<p>Conjugue <b>${v}</b> (${VERBS[v].fr}) avec <b>${PRONOUNS[it.pi]}</b></p>` +
       `<input type="text" id="ssIn" placeholder="écris la forme conjuguée (accents facultatifs)..." autocapitalize="off" autocomplete="off" onkeydown="if(event.key==='Enter')ssVerifier()"><div style="height:10px;"></div><button class="btn" id="ssOk" onclick="ssVerifier()">Valider</button>`;
+  } else if(it.cat==="phr" && it.key[0]==="s"){
+    const es = it.key.slice(2), fr = SENT_FR[es] || ""; it.es = es; it.fr = fr; it.mode = modeSuivant(it.key);
+    document.getElementById("ssCat").textContent = ssCat(it).ico + " " + ssCat(it).nom + (it.mode==="libre" ? " · Traduction libre" : " · Construis la phrase");
+    if(it.mode==="libre"){
+      body.innerHTML = `<p class="small">Écris en espagnol :</p><p style="font-size:1.15rem;margin:6px 0;">${escHtml(fr)}</p>` +
+        `<input type="text" id="ssIn" placeholder="écris toute la phrase (accents facultatifs)..." autocapitalize="off" autocomplete="off" onkeydown="if(event.key==='Enter')ssVerifierLibre()"><div style="height:10px;"></div><button class="btn" id="ssOk" onclick="ssVerifierLibre()">Valider</button>`;
+    } else {
+      it.words = es.replace(/[¿?]/g,"").split(" ").filter(Boolean).map((w,i)=>({text:w, id:i, used:false})).sort(()=>Math.random()-0.5); it.built = [];
+      body.innerHTML = `<p class="small">Reconstitue :</p><p style="font-size:1.15rem;margin:6px 0;">${escHtml(fr)}</p><div class="built-sentence" id="ssBuilt"></div><div id="ssBank"></div>` +
+        `<div style="display:flex;gap:8px;margin-top:10px;"><button class="btn" id="ssOk" style="flex:2;" onclick="ssVerifierBlocs()">✓ Vérifier</button><button class="btn secondary" style="flex:1;" onclick="ssResetBlocs()">↺ Effacer</button></div>`;
+      ssDessinerBlocs();
+    }
   } else if(it.cat==="phr"){
     const i = +it.key.slice(2), [es,fr,v,pi] = COMP_PHRASES[i]; it.i = i; it.v = v; it.pi = pi; it.es = es; it.fr = fr;
     body.innerHTML = `<p class="small">${escHtml(fr)}</p><p style="font-size:1.15rem;margin:6px 0;">${escHtml(es)}</p><p class="small">Verbe : <b>${v}</b> (${VERBS[v].fr}), présent</p>` +
@@ -1204,6 +1235,33 @@ function ssRender(){
     body.innerHTML = `<p class="small">${escHtml(fr)}</p><p style="font-size:1.15rem;margin:6px 0;">${escHtml(es)}</p>` +
       `<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">` + it.opts.map((o,k)=>`<button class="btn secondary" style="margin:0;text-transform:none;font-size:1.05rem;" onclick="ssChoix(${k})">${escHtml(o)}</button>`).join("") + `</div>`;
   }
+}
+function ssDessinerBlocs(){
+  const it = ss.cur;
+  document.getElementById("ssBuilt").textContent = it.built.map(w=>w.text).join(" ");
+  document.getElementById("ssBank").innerHTML = it.words.map(w=>`<span class="word-chip ${w.used?'used':''}" onclick="ssPickMot(${w.id})">${escHtml(w.text)}</span>`).join("");
+}
+function ssPickMot(id){ if(ss.repondu) return; const it = ss.cur, w = it.words.find(x=>x.id===id); if(!w||w.used) return; w.used = true; it.built.push(w); ssDessinerBlocs(); }
+function ssResetBlocs(){ if(ss.repondu) return; const it = ss.cur; it.words.forEach(w=>w.used=false); it.built = []; ssDessinerBlocs(); }
+function ssVerifierBlocs(){
+  if(ss.repondu) return; const it = ss.cur;
+  if(!it.built.length) return;
+  ss.repondu = true; document.getElementById("ssOk").classList.add("hidden");
+  const norm = t=>t.replace(/[¿?]/g,"").trim().toLowerCase();
+  const ok = norm(it.built.map(w=>w.text).join(" ")) === norm(it.es);
+  document.getElementById("ssFb").innerHTML = (ok ? `<div class="feedback ok">✓ Parfait : ${escHtml(it.es)}</div>` : `<div class="feedback bad">✗ La phrase correcte : <b>${escHtml(it.es)}</b></div>`) +
+    `<p style="margin-top:8px;"><span class="pill" onclick="lirePhrase(${JSON.stringify(it.es.replace(/[¿?]/g,"")).replace(/"/g,'&quot;')})">🔊 Écouter</span> <span class="pill mic" onclick="repeter(${JSON.stringify(it.es).replace(/"/g,'&quot;')},'ssMic')">🎤 Répéter</span></p><div class="mic-out" id="ssMic"></div>` +
+    srsNextHtml(it.key, ok, ss.label, "ssNext");
+  ssCompte(ok); parler(it.es.replace(/[¿?]/g,""));
+}
+function ssVerifierLibre(){
+  if(ss.repondu) return; const it = ss.cur, inp = document.getElementById("ssIn"), saisi = inp.value;
+  if(!saisi.trim()) return;
+  ss.repondu = true; inp.disabled = true; document.getElementById("ssOk").classList.add("hidden");
+  const e = evalLibre(it.es, saisi);
+  document.getElementById("ssFb").innerHTML = libreFeedback(it.es, saisi, e).replace("__OUT__","ssMic") + `<div class="mic-out" id="ssMic"></div>` +
+    srsNextHtmlN(it.key, e.niveau, ss.label, "ssNext");
+  ssCompte(e.niveau===2); parler(it.es.replace(/[¿?]/g,""));
 }
 function ssCompte(ok){
   ss.n++; if(ok) ss.ok++;
@@ -1294,7 +1352,7 @@ function goTab(name){
   if(name==="texte"){ const ti = document.getElementById("txtIn"); if(!ti.value && state.texteSaisi) ti.value = state.texteSaisi; }
   if(name==="cartes") initDeck();
   if(name==="conj") startConjSerie();
-  if(name==="phrases") { if(!phraseState.words.length) nextPhrase(); }
+  if(name==="phrases") { if(!phraseState.target) nextPhrase(); }
   if(name==="completer") startCompSerie();
   if(name==="petits") startPmSerie();
   if(name==="erreurs") newErrQuestion();
@@ -1815,18 +1873,97 @@ function renderPmStats(){
 /* ============ PHRASES ============ */
 const ALL_SENTENCES = VOCAB.quotidien.concat(VOCAB.presentation).map(p=>p[0]);
 let phraseState = {target:"", words:[], built:[]};
+/* ---- phrases : deux formats qui alternent (blocs / traduction libre) ---- */
+const SENT_FR = {}; VOCAB.quotidien.concat(VOCAB.presentation).forEach(p=>{ SENT_FR[p[0]] = p[1]; });
+const ALTS = {
+  "Escucho a mi mamá":["Escucho a mi madre"], "No escucho a mi mamá":["No escucho a mi madre"],
+  "Puedo practicar hoy":["Hoy puedo practicar"], "Puedo estudiar ahora":["Ahora puedo estudiar"],
+  "No tengo mucho tiempo hoy":["Hoy no tengo mucho tiempo"],
+  "Me encanta bailar bajo la lluvia":["Adoro bailar bajo la lluvia"], "Me encanta comer frutas y verduras":["Adoro comer frutas y verduras"],
+  "Quiero aprender español":["Quiero estudiar español"]
+};
+const PRON_DROP = ["yo","nosotros","nosotras","vosotros","vosotras","ellos","ellas","ella","usted","ustedes"];
+function tokensLibre(t){
+  t = t.toLowerCase().replace(/\b38\b/g,"treinta y ocho").replace(/\b3\b/g,"tres").replace(/\b7\b/g,"siete");
+  return t.split(/\s+/).filter(w=>{ const b = w.replace(/[¿¡?!.,;]/g,""); return b && b!=="tú" && b!=="él"; })
+          .map(w=>plat(w)).filter(w=>w && PRON_DROP.indexOf(w)<0);
+}
+/* tolérant : accents, majuscules, ponctuation, espaces, pronom sujet omis, chiffres, formulations équivalentes */
+function evalLibre(att, sai){
+  const H0 = tokensLibre(sai);
+  let best = null;
+  [att].concat(ALTS[att]||[]).forEach(c=>{
+    const A = tokensLibre(c), As = A.join(" ");
+    /* « tu » / « el » tapés sans accent (tú / él) quand la phrase n'a pas ce mot : on les ignore */
+    const H = H0.filter(w=>!((w==="tu"||w==="el") && A.indexOf(w)<0)), Hs = H.join(" ");
+    const ratio = 1 - lev(As,Hs)/Math.max(As.length,Hs.length,1);
+    const part = A.filter(w=>H.indexOf(w)>=0).length/Math.max(A.length,1);
+    const niveau = As===Hs ? 2 : (ratio>=0.78 || part>=0.75) ? 1 : 0;
+    const sc = niveau*10 + ratio;
+    if(!best || sc>best.sc) best = {sc, niveau, ratio, cand:c, alt:(c!==att && niveau===2), H};
+  });
+  return best;
+}
+function diffLibreHtml(e, saisi){
+  const orig = e.cand.replace(/[¿¡?!]/g,"").split(/\s+/).filter(Boolean);
+  const mots = orig.map(w=>{
+    const pw = plat(w), droppable = PRON_DROP.indexOf(pw)>=0 || w.toLowerCase().replace(/[.,;]/g,"")==="tú" || w.toLowerCase()==="él";
+    const ok = droppable || e.H.indexOf(pw)>=0;
+    return `<span class="${ok?'w-ok':'w-ko'}">${escHtml(w)}</span>`;
+  }).join(" ");
+  const A = tokensLibre(e.cand);
+  const tu = saisi.trim().split(/\s+/).filter(Boolean).map(w=>{ const pw = plat(w); const bon = pw && (A.indexOf(pw)>=0 || PRON_DROP.indexOf(pw)>=0 || /^(tú|él)$/i.test(w.replace(/[¿¡?!.,;]/g,""))); return bon ? escHtml(w) : `<span class="w-ko">${escHtml(w)}</span>`; }).join(" ");
+  return `<p class="small" style="margin-top:6px;">Tu as écrit : « ${tu||"…"} »</p><p class="small">Attendu : ${mots}</p>`;
+}
+function libreFeedback(att, saisi, e){
+  const titre = e.niveau===2 ? (e.alt ? `<div class="feedback ok">✅ Correct ! Autre formulation juste. <div class="small">Dans le cours : <b>${escHtml(att)}</b></div></div>` : `<div class="feedback ok">✅ Correct !</div>`)
+              : e.niveau===1 ? `<div class="feedback" style="background:#fbf1dc;color:#8a6a1e;">⚠️ Proche — regarde l'écart.</div>`
+              : `<div class="feedback bad">❌ À revoir.</div>`;
+  const dit = att.replace(/[¿?]/g,"");
+  return titre + (e.niveau===2 && !e.alt ? "" : diffLibreHtml(e, saisi)) +
+    `<p style="margin-top:8px;"><span class="pill" onclick="lirePhrase(${JSON.stringify(dit).replace(/"/g,'&quot;')})">🔊 Écouter</span> <span class="pill mic" onclick="repeter(${JSON.stringify(att).replace(/"/g,'&quot;')},'__OUT__')">🎤 Répéter</span></p>`;
+}
+function modeSuivant(key){
+  state.phrMode = state.phrMode || {};
+  const prec = state.phrMode[key] || state.phrDernier;
+  const m = prec === "blocs" ? "libre" : "blocs";
+  state.phrMode[key] = m; state.phrDernier = m; return m;
+}
 function nextPhrase(){
   const s = srsPickKey(ALL_SENTENCES.map(x=>"s:"+x), phraseState.target ? "s:"+phraseState.target : null).slice(2);
   phraseState.target = s; phraseState.graded = false;
-  phraseState.words = s.replace(/[¿?]/g,"").split(" ").filter(Boolean);
-  phraseState.words = phraseState.words.map((w,i)=>({text:w, id:i, used:false}));
-  phraseState.words.sort(()=>Math.random()-0.5);
-  phraseState.built = [];
-  document.getElementById("phraseTarget").textContent = "Reconstitue : " +
-    (VOCAB.quotidien.concat(VOCAB.presentation).find(p=>p[0]===s)||["",""])[1];
+  phraseState.mode = modeSuivant("s:"+s);
+  const fr = SENT_FR[s] || "";
+  const libre = phraseState.mode==="libre";
+  document.getElementById("phraseBlocs").classList.toggle("hidden", libre);
+  document.getElementById("phraseLibre").classList.toggle("hidden", !libre);
+  document.getElementById("phraseBlocBtns").style.display = libre ? "none" : "";
+  document.getElementById("phraseAide").style.display = libre ? "none" : "";
+  document.getElementById("phraseTitle").textContent = libre ? "Traduis la phrase" : "Construis la phrase";
+  document.getElementById("phraseTarget").textContent = (libre ? "Écris en espagnol : " : "Reconstitue : ") + fr;
   document.getElementById("phraseFeedback").innerHTML = "";
   document.getElementById("micPhrase").innerHTML = "";
-  renderPhraseUI();
+  if(libre){
+    const inp = document.getElementById("phraseIn"); inp.value = ""; inp.disabled = false;
+    document.getElementById("phraseOk").classList.remove("hidden");
+    phraseState.words = []; phraseState.built = [];
+  } else {
+    phraseState.words = s.replace(/[¿?]/g,"").split(" ").filter(Boolean).map((w,i)=>({text:w, id:i, used:false}));
+    phraseState.words.sort(()=>Math.random()-0.5);
+    phraseState.built = [];
+    renderPhraseUI();
+  }
+  saveState();
+}
+function checkLibre(){
+  if(phraseState.graded) return;
+  const inp = document.getElementById("phraseIn"), saisi = inp.value;
+  if(!saisi.trim()) return;
+  phraseState.graded = true; inp.disabled = true; document.getElementById("phraseOk").classList.add("hidden");
+  const e = evalLibre(phraseState.target, saisi);
+  document.getElementById("phraseFeedback").innerHTML = libreFeedback(phraseState.target, saisi, e).replace("__OUT__","micPhrase") +
+    srsNextHtmlN("s:"+phraseState.target, e.niveau, "Suivante →", "nextPhrase");
+  saveState(); parler(phraseState.target.replace(/[¿?]/g,""));
 }
 function renderPhraseUI(){
   document.getElementById("builtSentence").textContent = phraseState.built.map(w=>w.text).join(" ");
