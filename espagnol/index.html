@@ -182,6 +182,11 @@
     background:var(--prune); color:#fff; padding:10px 18px; border-radius:999px;
     font-size:0.85rem; z-index:100; box-shadow:var(--shadow);
   }
+  table.ttab{border-collapse:collapse;font-size:.82rem;margin:6px 0;width:100%;}
+  table.ttab th,table.ttab td{border:1px solid #eadfd6;padding:4px 6px;text-align:left;white-space:nowrap;}
+  table.ttab th{background:#f6efe9;color:var(--prune-dark);}
+  .cours h3{margin:14px 0 4px;font-size:1.02rem;color:var(--prune-dark);}
+  .cours p{line-height:1.5;}
 </style>
 </head>
 <body>
@@ -201,6 +206,11 @@
       <div id="sessionPlan" class="small"></div>
       <p class="small" id="sessionDone"></p>
       <button class="btn" onclick="lancerSession()">▶ Lancer ma session</button>
+    </div>
+    <div class="card">
+      <h2 class="section-title"><span class="dot"></span>📚 Cours</h2>
+      <p class="small" id="coursResume"></p>
+      <button class="btn" onclick="goTab('cours')">Ouvrir les cours</button>
     </div>
     <div class="card hidden" id="soirCard" style="border:1px solid var(--or-light);">
       <p class="mb0" style="font-weight:600;color:var(--prune-dark);">Pas encore fait aujourd'hui 🌸</p>
@@ -228,6 +238,23 @@
       <p class="small">ser/estar · de/en · mucho/muchos · terminaisons verbales · encantado/encantada</p>
       <button class="btn secondary" onclick="goTab('erreurs')">Revoir mes erreurs</button>
     </div>
+    <div class="card">
+      <details><summary><b>🧰 Autres outils</b></summary>
+      <div class="pill-row" style="margin-top:10px;">
+        <div class="pill" onclick="goTab('cartes')">🗂️ Cartes</div>
+        <div class="pill" onclick="goTab('conj')">🔤 Verbes</div>
+        <div class="pill" onclick="goTab('completer')">✏️ Compléter</div>
+        <div class="pill" onclick="goTab('erreurs')">🎯 Erreurs</div>
+        <div class="pill" onclick="goTab('texte')">📖 Texte</div>
+        <div class="pill" onclick="goTab('programme')">🔥 Série</div>
+      </div></details>
+    </div>
+  </section>
+
+  <!-- COURS -->
+  <section id="tab-cours" class="hidden">
+    <div id="coursListe"></div>
+    <div id="coursLecon" class="hidden"></div>
   </section>
 
   <!-- CARTES -->
@@ -458,17 +485,12 @@
 </div>
 
 <nav class="tabs">
-  <button class="active" onclick="goTab('accueil')"><span class="ico">🏠</span>Accueil</button>
-  <button onclick="goTab('session')"><span class="ico">🎯</span>Session</button>
-  <button onclick="goTab('cartes')"><span class="ico">🗂️</span>Cartes</button>
-  <button onclick="goTab('conj')"><span class="ico">🔤</span>Verbes</button>
-  <button onclick="goTab('phrases')"><span class="ico">🧩</span>Phrases</button>
-  <button onclick="goTab('completer')"><span class="ico">✏️</span>Compléter</button>
-  <button onclick="goTab('petits')"><span class="ico">🔹</span>Mots</button>
-  <button onclick="goTab('erreurs')"><span class="ico">🎯</span>Erreurs</button>
-  <button onclick="goTab('texte')"><span class="ico">📖</span>Texte</button>
-  <button onclick="goTab('programme')"><span class="ico">🔥</span>Série</button>
-  <button onclick="goTab('conversation')"><span class="ico">💬</span>Parler</button>
+  <button data-tab="accueil" class="active" onclick="goTab('accueil')"><span class="ico">🏠</span>Accueil</button>
+  <button data-tab="session" onclick="goTab('session')"><span class="ico">🎯</span>Session</button>
+  <button data-tab="cours" onclick="goTab('cours')"><span class="ico">📚</span>Cours</button>
+  <button data-tab="phrases" onclick="goTab('phrases')"><span class="ico">✍️</span>Phrases</button>
+  <button data-tab="petits" onclick="goTab('petits')"><span class="ico">🔹</span>Mots</button>
+  <button data-tab="conversation" onclick="goTab('conversation')"><span class="ico">💬</span>Parler</button>
 </nav>
 
 <script>
@@ -696,6 +718,7 @@ function srsCompute(s, g){
 const RECENT_CLES = 40, RECENT_VERBES = 8, RECENT_HEURES = 4;
 function verbOf(k){
   if(k[0]==="v") return k.slice(2).split("|")[0];
+  if(k[0]==="t") return k.slice(2).split("|")[1];
   if(k[0]==="p") return COMP_PHRASES[+k.slice(2)] ? COMP_PHRASES[+k.slice(2)][2] : null;
   return null;
 }
@@ -859,7 +882,7 @@ function jaugeSrs(keys){
 }
 function aRevoirTotal(){
   const t = todayISO(); let a = 0, nouv = 0, vus = 0;
-  const cles = keysCat("voc").concat(keysCat("mots"), keysCat("conj"), keysCat("phr"), ALL_SENTENCES.map(x=>"s:"+x));
+  const cles = keysCat("voc").concat(keysCat("mots"), keysCat("conj"), keysCat("phr"), keysCat("temps"), ALL_SENTENCES.map(x=>"s:"+x));
   cles.forEach(k=>{ const x = srsGet(k), vu = !!(x.reps||x.lapses||x.last); if(vu){ vus++; if(x.due<=t) a++; } else nouv++; });
   return {a, nouv, vus};
 }
@@ -867,25 +890,30 @@ function keysCat(c){
   if(c==="voc") return CARDS.map(x=>"c:"+x.id);
   if(c==="mots") return PETITS.map((_,i)=>"m:"+i);
   if(c==="phr") return COMP_PHRASES.map((_,i)=>"p:"+i);
+  if(c==="temps") return tempsKeysOuverts();
   const k = []; Object.keys(VERBS).forEach(v=>{ for(let i=0;i<6;i++) k.push("v:"+v+"|"+i); }); return k;
 }
 function maitriseCats(){
   return {
     voc: jaugeSrs(keysCat("voc")), mots: jaugeSrs(keysCat("mots")), conj: jaugeSrs(keysCat("conj")),
-    phr: jaugeSrs(ALL_SENTENCES.map(x=>"s:"+x).concat(keysCat("phr")))
+    phr: jaugeSrs(ALL_SENTENCES.map(x=>"s:"+x).concat(keysCat("phr"))),
+    temps: jaugeSrs(keysCat("temps"))
   };
 }
 function renderGauges(){
+  majCoursResume();
   const z = document.getElementById("gauges"); if(!z) return;
   const m = maitriseCats();
   const g = [
     ["📚","Vocabulaire", m.voc],
     ["🔹","Pronoms & articles", m.mots],
     ["🔤","Conjugaison", m.conj],
-    ["🧩","Phrases", m.phr]
+    ["🧩","Phrases", m.phr],
+    ["⏳","Temps & impératif", m.temps]
   ].map(([ico,nom,j])=>({ico,nom,pct:j.pctFin,vus:j.pctVus,sub:j.vus+" vus · "+j.cours+" en cours · "+j.maitrises+" maîtrisés · "+j.nouveaux+" nouveaux"}));
   const h = (state.prono && state.prono.hist) || [];
   const pp = h.length ? Math.round(100*h.reduce((a,b)=>a+b,0)/h.length) : 0;
+  { const o = coursOuverts().length, t = g.find(x=>x.nom==="Temps & impératif"); if(t) t.sub = o ? t.sub + " · " + o + "/" + LESSONS.length + " cours ouverts" : "ouvre un cours pour commencer"; }
   g.push({ico:"🎤", nom:"Prononciation", pct:pp, vus:pp, sub: h.length ? "réussite sur tes "+h.length+" derniers essais" : "pas encore d'essai — appuie sur 🎤"});
   z.innerHTML = g.map(x=>`<div class="gauge"><div class="row"><span>${x.ico} ${x.nom}</span><b>${x.pct} %</b></div><div class="progress-track" style="margin:4px 0 2px;position:relative;"><div class="progress-fill" style="position:absolute;left:0;top:0;height:100%;width:${x.vus}%;opacity:.3"></div><div class="progress-fill" style="position:absolute;left:0;top:0;height:100%;width:${x.pct}%"></div></div><div class="sub">${x.sub}</div></div>`).join("");
 }
@@ -1100,7 +1128,7 @@ function toast(msg){ const t = document.createElement("div"); t.className = "toa
 (state.userCards||[]).forEach(c=>{ if(!CARDS.find(x=>x.id===c.id)) CARDS.push({id:c.id, cat:"perso", es:c.es, fr:c.fr, ctx:c.ctx}); });
 
 /* ============ SESSION MIXTE (dosage selon la maîtrise) ============ */
-const SS_CATS = {voc:{nom:"Vocabulaire",ico:"📚"}, mots:{nom:"Pronoms & articles",ico:"🔹"}, phr:{nom:"Phrases",ico:"🧩"}, conj:{nom:"Conjugaison",ico:"🔤"}};
+const SS_CATS = {voc:{nom:"Vocabulaire",ico:"📚"}, mots:{nom:"Pronoms & articles",ico:"🔹"}, phr:{nom:"Phrases",ico:"🧩"}, conj:{nom:"Conjugaison",ico:"🔤"}, temps:{nom:"Temps & impératif",ico:"⏳"}};
 const SS_N = 20, SEUIL_ENTRETIEN = 80;
 let ss = null;
 function keysSession(c){
@@ -1108,7 +1136,7 @@ function keysSession(c){
   return keysCat(c);
 }
 function ssQuotas(N){
-  const m = maitriseCats(), cats = Object.keys(SS_CATS);
+  const m = maitriseCats(), cats = Object.keys(SS_CATS).filter(c=>c!=="temps" || tempsKeysOuverts().length);
   const info = cats.map(c=>({c, pct:m[c].pct, entretien:m[c].pct>=SEUIL_ENTRETIEN}));
   const q = {}; cats.forEach(c=>q[c]=0);
   const maint = info.filter(x=>x.entretien), act = info.filter(x=>!x.entretien);
@@ -1215,7 +1243,10 @@ function ssRender(){
   document.getElementById("ssCat").textContent = ssCat(it).ico + " " + ssCat(it).nom;
   const dernier = ss.pos+1>=ss.file.length;
   ss.label = dernier ? "Voir mon bilan →" : "Suivant →";
-  if(it.cat==="voc"){
+  if(it.cat==="temps"){
+    tqCtx = "ss"; body.innerHTML = tqHtml(it);
+    document.getElementById("ssCat").textContent = ssCat(it).ico + " " + ssCat(it).nom + (it.kind==="t" ? " · " + T_NOM[it.t] : " · Phrase longue");
+  } else if(it.cat==="voc"){
     const c = CARDS.find(x=>"c:"+x.id===it.key), iv = srsGet(it.key).interval;
     it.sens = (iv>=7 && Math.random()<0.5) ? "fr-es" : "es-fr"; it.c = c;
     body.innerHTML = `<p style="font-size:1.4rem;color:var(--prune-dark);margin:6px 0;">${escHtml(it.sens==="es-fr"?c.es:c.fr)}</p>` +
@@ -1350,17 +1381,16 @@ function ssBilan(){
 }
 
 /* ============ NAVIGATION ============ */
-const TABS = ["accueil","session","cartes","conj","phrases","completer","petits","erreurs","texte","programme","conversation"];
+const TABS = ["accueil","session","cours","cartes","conj","phrases","completer","petits","erreurs","texte","programme","conversation"];
 function goTab(name){
   TABS.forEach(t=>{
     document.getElementById("tab-"+t).classList.toggle("hidden", t!==name);
   });
   const btns = document.querySelectorAll("nav.tabs button");
-  btns.forEach(b=>b.classList.remove("active"));
-  const idx = TABS.indexOf(name);
-  if(btns[idx]) btns[idx].classList.add("active");
+  btns.forEach(b=>b.classList.toggle("active", b.dataset.tab===name));
   if(name==="accueil") renderStats();
   if(name==="session") ouvrirSession();
+  if(name==="cours") coursListe();
   if(name==="texte"){ const ti = document.getElementById("txtIn"); if(!ti.value && state.texteSaisi) ti.value = state.texteSaisi; }
   if(name==="cartes") initDeck();
   if(name==="conj") startConjSerie();
@@ -2033,6 +2063,7 @@ function explicationMot(attOrig, saisiTok){
   const fe = F[pw], fs = saisiTok ? F[saisiTok] : null;
   const fr = traduireLocal(attOrig.toLowerCase().replace(/[¿¡?!.,;]/g,""));
   if(saisiTok){
+    { const tx = expliquerTemps(attOrig, saisiTok); if(tx) return tx; }
     if(GRAM[pw] && GRAM[saisiTok]) return `Au lieu de « ${escHtml(saisiTok)} » (${GRAM[saisiTok]}), il faut <b>${escHtml(attOrig)}</b> : ${GRAM[pw]}.`;
     if(lev(pw, saisiTok)<=2 && !(fe&&fs)) return `« ${escHtml(saisiTok)} » : orthographe — le mot s'écrit <b>${escHtml(attOrig)}</b>${fr?" ("+escHtml(fr)+")":""}.`;
     if(fe && fs){
@@ -2044,6 +2075,7 @@ function explicationMot(attOrig, saisiTok){
     return `Au lieu de « ${escHtml(saisiTok)} », on attend <b>${escHtml(attOrig)}</b>${fr?" ("+escHtml(fr)+")":""}.`;
   }
   if(GRAM[pw]) return `Il manque <b>${escHtml(attOrig)}</b> : ${GRAM[pw]}.`;
+  { const tx = expliquerTemps(attOrig, null); if(tx) return tx; }
   if(fe) return `Il manque <b>${escHtml(attOrig)}</b> (forme de ${escHtml(fe[0].v)}, ${PRONOUNS[fe[0].i].toLowerCase()}).`;
   return `Il manque <b>${escHtml(attOrig)}</b>${fr?" ("+escHtml(fr)+")":""}.`;
 }
@@ -2152,6 +2184,446 @@ function checkPhrase(){
 }
 
 /* ============ ERREURS ============ */
+/* ============ COURS : TEMPS & IMPÉRATIF ============ */
+const TV = ["hablar","comer","vivir","ser","estar","tener","ir","hacer","poder","querer","decir","venir","ver","dar"];
+const TV_IMP = ["hablar","comer","vivir","ser","estar","tener","ir","hacer","decir","venir","ver","dar"];
+const TV_INF = {hablar:"parler",comer:"manger",vivir:"vivre",ser:"être",estar:"être (état/lieu)",tener:"avoir",ir:"aller",hacer:"faire",poder:"pouvoir",querer:"vouloir",decir:"dire",venir:"venir",ver:"voir",dar:"donner"};
+const IMP_P = ["tú","usted","nosotros","vosotros","ustedes"];
+const T_NOM = {perf:"passé composé (pretérito perfecto)", indef:"pretérito indefinido", imperf:"imparfait (pretérito imperfecto)", fut:"futur simple", cond:"conditionnel", ira:"futur proche (ir a + infinitif)", impa:"impératif affirmatif", impn:"impératif négatif", pres:"présent", mix:"indefinido + imparfait"};
+const PARTICIPES = {hacer:"hecho", decir:"dicho", ver:"visto"};
+const HABER = ["he","has","ha","hemos","habéis","han"];
+const INDEF_IRR = {
+  ser:["fui","fuiste","fue","fuimos","fuisteis","fueron"], ir:["fui","fuiste","fue","fuimos","fuisteis","fueron"],
+  dar:["di","diste","dio","dimos","disteis","dieron"], ver:["vi","viste","vio","vimos","visteis","vieron"],
+  hacer:["hice","hiciste","hizo","hicimos","hicisteis","hicieron"], decir:["dije","dijiste","dijo","dijimos","dijisteis","dijeron"]
+};
+const INDEF_STEM = {estar:"estuv", tener:"tuv", poder:"pud", querer:"quis", venir:"vin", saber:"sup"};
+const IMPERF_IRR = {
+  ser:["era","eras","era","éramos","erais","eran"], ir:["iba","ibas","iba","íbamos","ibais","iban"],
+  ver:["veía","veías","veía","veíamos","veíais","veían"]
+};
+const FUT_STEM = {tener:"tendr", hacer:"har", poder:"podr", querer:"querr", decir:"dir", venir:"vendr", saber:"sabr"};
+const IMP_TU_IRR = {ser:"sé", ir:"ve", tener:"ten", hacer:"haz", decir:"di", venir:"ven", ver:"ve", estar:"está", dar:"da"};
+const SUBJ_IRR = {
+  ser:["sea","seas","sea","seamos","seáis","sean"], ir:["vaya","vayas","vaya","vayamos","vayáis","vayan"],
+  estar:["esté","estés","esté","estemos","estéis","estén"], dar:["dé","des","dé","demos","deis","den"]
+};
+function tGroupe(v){ return v.endsWith("ar")?"AR":v.endsWith("er")?"ER":"IR"; }
+function tSubj(v, pi){
+  if(SUBJ_IRR[v]) return SUBJ_IRR[v][pi];
+  const yo = VERBS[v].forms[0], rad = yo.slice(0,-1), g = tGroupe(v);
+  let r = rad;
+  if((v==="poder"||v==="querer") && (pi===3||pi===4)) r = v.slice(0,-2);   /* nosotros / vosotros : pas de changement de voyelle */
+  const e = g==="AR" ? ["e","es","e","emos","éis","en"] : ["a","as","a","amos","áis","an"];
+  return r + e[pi];
+}
+function tPart(v){ return PARTICIPES[v] || (v.slice(0,-2) + (tGroupe(v)==="AR" ? "ado" : "ido")); }
+function tconj(v, t, pi){
+  const g = tGroupe(v), rad = v.slice(0,-2);
+  if(t==="perf") return HABER[pi] + " " + tPart(v);
+  if(t==="indef"){
+    if(INDEF_IRR[v]) return INDEF_IRR[v][pi];
+    if(INDEF_STEM[v]){ return INDEF_STEM[v] + ["e","iste","o","imos","isteis","ieron"][pi]; }
+    return rad + (g==="AR" ? ["é","aste","ó","amos","asteis","aron"] : ["í","iste","ió","imos","isteis","ieron"])[pi];
+  }
+  if(t==="imperf"){
+    if(IMPERF_IRR[v]) return IMPERF_IRR[v][pi];
+    return rad + (g==="AR" ? ["aba","abas","aba","ábamos","abais","aban"] : ["ía","ías","ía","íamos","íais","ían"])[pi];
+  }
+  if(t==="fut") return (FUT_STEM[v] || v) + ["é","ás","á","emos","éis","án"][pi];
+  if(t==="cond") return (FUT_STEM[v] || v) + ["ía","ías","ía","íamos","íais","ían"][pi];
+  if(t==="ira") return VERBS.ir.forms[pi] + " a " + v;
+  if(t==="impa"){   /* pi : 0 tú, 1 usted, 2 nosotros, 3 vosotros, 4 ustedes */
+    if(pi===0) return IMP_TU_IRR[v] || VERBS[v].forms[2];
+    if(pi===1) return tSubj(v,2);
+    if(pi===2) return v==="ir" ? "vamos" : tSubj(v,3);
+    if(pi===3) return v==="ir" ? "id" : v.slice(0,-1) + "d";
+    return tSubj(v,5);
+  }
+  if(t==="impn") return "no " + [tSubj(v,1), tSubj(v,2), tSubj(v,3), tSubj(v,4), tSubj(v,5)][pi];
+  return null;
+}
+function tPers(t){ return (t==="impa"||t==="impn") ? 5 : 6; }
+function tPersNom(t, pi){ return (t==="impa"||t==="impn") ? IMP_P[pi] : PRONOUNS[pi].toLowerCase(); }
+function tVerbes(t){ return (t==="impa"||t==="impn") ? TV_IMP : TV; }
+/* clés SRS : t:<temps>|<verbe>|<personne> */
+function tCles(ts){ const k = []; ts.forEach(t=>tVerbes(t).forEach(v=>{ for(let i=0;i<tPers(t);i++) k.push("t:"+t+"|"+v+"|"+i); })); return k; }
+function tLigne(v, t){ const o = []; for(let i=0;i<tPers(t);i++) o.push(tconj(v,t,i)); return o; }
+
+/* phrases longues : [espagnol, français, tag (temps), verbes (indice), note] */
+const LONGS = [
+ /* impératif */
+ ["Habla más despacio, por favor, no entiendo nada","Parle plus lentement, s'il te plaît, je ne comprends rien","imp","hablar · entender","Impératif affirmatif tú = 3e personne du présent : habla (hablar). « no entiendo » = présent."],
+ ["No comas tan rápido, tienes tiempo para terminar","Ne mange pas si vite, tu as le temps de finir","imp","comer · tener","Impératif négatif = no + subjonctif : no comas (jamais « no come »). « tienes » = présent de tener."],
+ ["Ven a mi casa mañana y trae a tus hijos","Viens chez moi demain et amène tes enfants","imp","venir · traer","Impératif tú irrégulier : ven (venir). trae = traer, tú. « a tus hijos » : a personnelle devant des personnes."],
+ ["Dime la verdad y no me mientas nunca","Dis-moi la vérité et ne me mens jamais","imp","decir · mentir","di (irrégulier de decir) + me soudé : dime. Négatif : no me mientas (le pronom reste AVANT le verbe)."],
+ ["Hazlo ahora, no esperes hasta mañana","Fais-le maintenant, n'attends pas jusqu'à demain","imp","hacer · esperar","haz (irrégulier de hacer) + lo soudé : hazlo. Négatif : no esperes (subjonctif)."],
+ ["Abra la ventana, por favor, hace mucho calor","Ouvrez la fenêtre, s'il vous plaît, il fait très chaud","imp","abrir · hacer","Impératif usted = subjonctif : abra (abrir). « hace calor » = il fait chaud (hacer, pas ser)."],
+ ["Sed pacientes, chicos, la clase termina pronto","Soyez patients, les enfants, le cours finit bientôt","imp","ser · terminar","Impératif vosotros = infinitif sans r + d : sed (ser). L'adjectif s'accorde : pacientes (pluriel)."],
+ ["Ten paciencia con tu hermano, solo tiene cinco años","Aie de la patience avec ton frère, il n'a que cinq ans","imp","tener · tener","ten = impératif tú irrégulier de tener. L'âge se dit avec tener : tiene cinco años."],
+ ["Sé amable con los vecinos y saluda siempre","Sois aimable avec les voisins et salue toujours","imp","ser · saludar","sé (avec accent) = impératif tú de ser ; saluda = 3e personne du présent de saludar."],
+ ["No vayas allí de noche, es peligroso","N'y va pas la nuit, c'est dangereux","imp","ir · ser","Impératif négatif de ir : no vayas (subjonctif de ir). « es peligroso » = présent de ser."],
+ ["Escríbeme un mensaje cuando llegues a casa","Écris-moi un message quand tu arrives à la maison","imp","escribir · llegar","escribe + me = escríbeme (l'accent garde la prononciation). « cuando llegues » : après « cuando » + futur → subjonctif."],
+ ["Vamos a la playa, que hace un día precioso","Allons à la plage, il fait une journée magnifique","imp","ir · hacer","« Vamos » = allons-y (impératif nosotros de ir, irrégulier : vamos, pas « vayamos »)."],
+ /* passé composé */
+ ["Esta mañana he hablado con mi madre por teléfono","Ce matin j'ai parlé avec ma mère au téléphone","perf","hablar","« esta mañana » = période pas finie → pretérito perfecto : he + hablado."],
+ ["Hoy no hemos comido nada porque hemos tenido mucho trabajo","Aujourd'hui nous n'avons rien mangé parce que nous avons eu beaucoup de travail","perf","comer · tener","« hoy » → perfecto. hemos comido, hemos tenido : haber ne se sépare jamais du participe. Double négation : no … nada."],
+ ["¿Alguna vez has estado en España con tus hijos?","As-tu déjà été en Espagne avec tes enfants ?","perf","estar","« alguna vez » (déjà, un jour dans la vie) → perfecto : has estado."],
+ ["Todavía no he visto la película que me has recomendado","Je n'ai pas encore vu le film que tu m'as recommandé","perf","ver · recomendar","« todavía no » → perfecto. Participe irrégulier : visto (ver). Participe de recomendar : recomendado."],
+ ["Esta semana mi hija ha hecho muchos progresos en español","Cette semaine ma fille a fait beaucoup de progrès en espagnol","perf","hacer","« esta semana » → perfecto. Participe irrégulier : hecho. « muchos progresos » : masculin pluriel."],
+ ["Nunca he vivido en una ciudad tan grande como esta","Je n'ai jamais vécu dans une ville aussi grande que celle-ci","perf","vivir","« nunca » + perfecto : nunca he vivido. « tan … como » = aussi … que."],
+ ["Ya hemos dicho a los niños que mañana no hay colegio","Nous avons déjà dit aux enfants que demain il n'y a pas école","perf","decir","« ya » → perfecto. Participe irrégulier : dicho (decir). « hay » = il y a."],
+ ["¿Has abierto el correo que te ha enviado el profesor?","As-tu ouvert le courriel que le professeur t'a envoyé ?","perf","abrir · enviar","Participe irrégulier : abierto (abrir). te ha enviado : le pronom te se place avant « ha »."],
+ ["Este año he aprendido más español que en toda mi vida","Cette année j'ai appris plus d'espagnol que de toute ma vie","perf","aprender","« este año » = année en cours → perfecto : he aprendido. « más … que » = plus … que."],
+ /* indefinido */
+ ["Ayer fui al mercado y compré frutas y verduras para toda la semana","Hier je suis allée au marché et j'ai acheté des fruits et des légumes pour toute la semaine","indef","ir · comprar","« ayer » → indefinido. fui = ir (identique à ser !). compré = comprar, yo (accent sur é)."],
+ ["El año pasado mis padres vinieron a Francia y se quedaron un mes","L'année dernière mes parents sont venus en France et sont restés un mois","indef","venir · quedarse","« el año pasado » → indefinido. vinieron = venir (radical vin- + ieron). se quedaron = quedarse, ellos."],
+ ["Anoche cené con mis hijos y después vimos una película","Hier soir j'ai dîné avec mes enfants et ensuite nous avons regardé un film","indef","cenar · ver","« anoche » → indefinido. cené (yo, accent sur é). ver est irrégulier à l'indefinido : vi, viste, vio, vimos… (jamais d'accent)."],
+ ["El lunes pasado tuve que trabajar hasta las ocho de la noche","Lundi dernier j'ai dû travailler jusqu'à huit heures du soir","indef","tener · trabajar","« el lunes pasado » → indefinido. tuve = tener (radical tuv-, sans accent). tener que + infinitif = devoir."],
+ ["Ayer no pude llamarte porque estuve toda la tarde en el trabajo","Hier je n'ai pas pu t'appeler parce que j'ai été toute l'après-midi au travail","indef","poder · llamar · estar","pude (poder, radical pud-) ; estuve (estar, radical estuv-). llamarte = llamar + te soudé."],
+ ["Mi abuelo nació en un pueblo pequeño y vivió allí toda su vida","Mon grand-père est né dans un petit village et y a vécu toute sa vie","indef","nacer · vivir","Actions terminées : nació, vivió (accent sur la 3e personne du singulier des verbes réguliers)."],
+ ["Hace dos años hicimos un viaje a Madrid y visitamos el museo del Prado","Il y a deux ans nous avons fait un voyage à Madrid et nous avons visité le musée du Prado","indef","hacer · visitar","« hace dos años » (il y a deux ans) → indefinido. hicimos = hacer (radical hic-). Nosotros -ar : visitamos (comme au présent !)."],
+ ["Ayer me levanté a las seis y salí de casa a las siete","Hier je me suis levée à six heures et je suis sortie de la maison à sept heures","indef","levantarse · salir","Verbes pronominaux : me levanté. salí (salir, yo, accent). « de casa » sans article."],
+ ["¿A qué hora llegaste anoche y qué dijo tu madre?","À quelle heure es-tu arrivé hier soir et qu'a dit ta mère ?","indef","llegar · decir","llegaste (tú, -aste). dijo = decir, 3e personne (radical dij-, sans accent)."],
+ ["Mi hijo se puso muy contento cuando vio a sus amigos","Mon fils est devenu très content quand il a vu ses amis","indef","ponerse · ver","ponerse + adjectif = devenir. se puso = indefinido irrégulier de poner (radical pus-). vio sans accent."],
+ /* imparfait */
+ ["Cuando era niña, vivía en un pueblo pequeño cerca del mar","Quand j'étais enfant, je vivais dans un petit village près de la mer","imperf","ser · vivir","Description du passé : era (ser), vivía (vivir -ir → -ía). « cerca de » = près de."],
+ ["Todos los domingos comíamos en casa de mi abuela","Tous les dimanches nous mangions chez ma grand-mère","imperf","comer","Habitude passée (« todos los domingos ») → imparfait : comíamos (accent sur la í)."],
+ ["Mientras yo cocinaba, mis hijos hacían los deberes","Pendant que je cuisinais, mes enfants faisaient leurs devoirs","imperf","cocinar · hacer","« mientras » : deux actions simultanées → imparfait : cocinaba, hacían."],
+ ["Antes tenía mucho tiempo libre y salía con mis amigas","Avant j'avais beaucoup de temps libre et je sortais avec mes amies","imperf","tener · salir","« antes » (avant, autrefois) → imparfait : tenía, salía (verbes en -er/-ir : -ía)."],
+ ["Mi madre siempre me decía que tenía que estudiar mucho","Ma mère me disait toujours que je devais beaucoup étudier","imperf","decir · tener","« siempre » (habitude) → decía. tenía que = je devais (imparfait de tener que)."],
+ ["De pequeña no veía bien y llevaba gafas","Petite, je ne voyais pas bien et je portais des lunettes","imperf","ver · llevar","Imparfait irrégulier : veía (ver). llevaba = llevar (porter, avoir sur soi)."],
+ ["Eran las ocho de la noche y nadie sabía dónde estaba mi hijo","Il était huit heures du soir et personne ne savait où était mon fils","imperf","ser · saber · estar","L'heure au passé : « eran las ocho » (era / eran). sabía, estaba : situation en cours."],
+ ["Cuando vivíamos en Bretaña, íbamos a la playa casi todos los días","Quand nous vivions en Bretagne, nous allions à la plage presque tous les jours","imperf","vivir · ir","Imparfait irrégulier : íbamos (ir). vivíamos : -ir → -íamos."],
+ ["Mi padre trabajaba mucho y volvía a casa muy tarde","Mon père travaillait beaucoup et rentrait à la maison très tard","imperf","trabajar · volver","Habitude : trabajaba (-aba), volvía (-ía). « a casa » sans article."],
+ ["Los niños jugaban en el jardín y yo leía un libro","Les enfants jouaient dans le jardin et je lisais un livre","imperf","jugar · leer","Deux actions simultanées → imparfait : jugaban, leía."],
+ /* indefinido + imparfait */
+ ["Cuando llegué a casa, mis hijos dormían","Quand je suis arrivée à la maison, mes enfants dormaient","mix","llegar · dormir","llegué = action ponctuelle (indefinido) ; dormían = situation en cours (imparfait)."],
+ ["Cocinaba cuando sonó el teléfono","Je cuisinais quand le téléphone a sonné","mix","cocinar · sonar","cocinaba = action en cours (imparfait), sonó = événement qui l'interrompt (indefinido)."],
+ ["Hacía sol, así que decidimos ir a la playa","Il faisait beau, alors nous avons décidé d'aller à la plage","mix","hacer · decidir","Météo / décor → imparfait : hacía sol. Décision ponctuelle → indefinido : decidimos."],
+ ["Ayer llovía mucho y por eso me quedé en casa","Hier il pleuvait beaucoup et c'est pour ça que je suis restée à la maison","mix","llover · quedarse","llovía = description du temps (imparfait) ; me quedé = ce que j'ai fait (indefinido)."],
+ ["Cuando era pequeña, un día me perdí en el mercado","Quand j'étais petite, un jour je me suis perdue au marché","mix","ser · perderse","era = cadre (imparfait) ; « un día » + me perdí = fait ponctuel (indefinido)."],
+ ["Mientras esperábamos el autobús, empezó a llover","Pendant que nous attendions le bus, il a commencé à pleuvoir","mix","esperar · empezar","esperábamos = action qui dure (imparfait) ; empezó = événement soudain (indefinido). empezar a + infinitif."],
+ /* futur simple */
+ ["Mañana hablaré con el profesor y le preguntaré mis dudas","Demain je parlerai avec le professeur et je lui poserai mes questions","fut","hablar · preguntar","Futur simple : infinitif + é : hablaré, preguntaré (accent sur é). « le » = à lui."],
+ ["El año que viene viviremos en una casa más grande","L'année prochaine nous vivrons dans une maison plus grande","fut","vivir","Futur : viviremos = vivir + emos. « más grande » = plus grande."],
+ ["Dentro de un año podré hablar español con todos mis vecinos","Dans un an je pourrai parler espagnol avec tous mes voisins","fut","poder · hablar","Futur irrégulier : podré (poder → podr-). « dentro de un año » = dans un an."],
+ ["El próximo verano iremos a España y conoceremos a tu familia","L'été prochain nous irons en Espagne et nous connaîtrons ta famille","fut","ir · conocer","iremos = ir + emos (ir est régulier au futur). « conocer a » : a personnelle."],
+ ["Mis hijos vendrán a verme el sábado y haremos una paella","Mes enfants viendront me voir samedi et nous ferons une paella","fut","venir · hacer","Futurs irréguliers : vendrán (vendr-), haremos (har-). verme = ver + me."],
+ ["Te diré mañana si podré ir a tu fiesta","Je te dirai demain si je pourrai aller à ta fête","fut","decir · poder","Futurs irréguliers : diré (dir-), podré (podr-). « si » + futur dans une question indirecte."],
+ ["¿Tendrás tiempo mañana o estarás en el trabajo todo el día?","Auras-tu du temps demain ou seras-tu au travail toute la journée ?","fut","tener · estar","tendrás (tendr-, irrégulier), estarás (régulier). « todo el día » = toute la journée."],
+ ["Dentro de unos años mi hija será una gran escritora","Dans quelques années ma fille sera une grande écrivaine","fut","ser","será = futur de ser (régulier : ser + á). « gran » devant un nom singulier."],
+ /* futur proche */
+ ["Esta tarde voy a llamar a mi madre y después voy a cocinar","Cet après-midi je vais appeler ma mère et ensuite je vais cuisiner","ira","llamar · cocinar","ir a + infinitif : voy a llamar. « llamar a » : a personnelle devant ma mère."],
+ ["¿Vas a venir a mi fiesta o vas a quedarte en casa?","Vas-tu venir à ma fête ou vas-tu rester à la maison ?","ira","venir · quedarse","vas a venir ; vas a quedarte : le pronom se soude à l'infinitif (quedarte)."],
+ ["Mañana vamos a ver una película y luego vamos a cenar fuera","Demain nous allons voir un film et ensuite nous allons dîner dehors","ira","ver · cenar","vamos a + infinitif. « fuera » = dehors."],
+ ["Mis hijos van a estudiar español conmigo este verano","Mes enfants vont étudier l'espagnol avec moi cet été","ira","estudiar","van a estudiar. « conmigo » = avec moi (un seul mot)."],
+ ["Ella no va a venir porque va a trabajar hasta tarde","Elle ne va pas venir parce qu'elle va travailler jusqu'à tard","ira","venir · trabajar","« no » devant va : no va a venir. « hasta tarde » = jusque tard."],
+ /* conditionnel */
+ ["Me gustaría viajar a Argentina, pero no tengo dinero","J'aimerais voyager en Argentine, mais je n'ai pas d'argent","cond","gustar · viajar","Conditionnel de politesse / souhait : me gustaría (gustar + ía). « no tengo dinero » : pas d'article."],
+ ["Yo en tu lugar hablaría con ella antes de decidir","À ta place je lui parlerais avant de décider","cond","hablar · decidir","Conseil → conditionnel : hablaría (hablar + ía). « antes de » + infinitif."],
+ ["¿Podrías ayudarme con los deberes, por favor?","Pourrais-tu m'aider avec les devoirs, s'il te plaît ?","cond","poder · ayudar","Demande polie → conditionnel : podrías (podr- + ías). ayudarme = ayudar + me."],
+ ["Con más tiempo comería mejor y haría más deporte","Avec plus de temps je mangerais mieux et je ferais plus de sport","cond","comer · hacer","comería (comer + ía), haría (har- irrégulier + ía). « más deporte » : sans article."],
+ ["Si tuviera dinero, compraría una casa cerca del mar","Si j'avais de l'argent, j'achèterais une maison près de la mer","cond","tener · comprar","« si » + subjonctif imparfait (tuviera) → conditionnel (compraría). Jamais « si » + conditionnel."],
+ ["Mi hermano dijo que vendría a las ocho","Mon frère a dit qu'il viendrait à huit heures","cond","decir · venir","Futur dans le passé → conditionnel : vendría (vendr- + ía). dijo = indefinido de decir."],
+ ["Querría un café con leche y un vaso de agua, por favor","Je voudrais un café au lait et un verre d'eau, s'il vous plaît","cond","querer","Politesse : querría (querr- + ía). On dit aussi « quisiera »."],
+ ["Deberías descansar más, trabajas demasiado","Tu devrais te reposer davantage, tu travailles trop","cond","deber · descansar","Conseil : deberías + infinitif. « demasiado » = trop."],
+ /* présent */
+ ["Todas las mañanas me levanto a las siete y preparo el desayuno para mis hijos","Tous les matins je me lève à sept heures et je prépare le petit-déjeuner pour mes enfants","pres","levantarse · preparar","Habitudes → présent. me levanto : me va avec yo. « para mis hijos » = pour mes enfants."],
+ ["Quiero aprender español porque me encanta viajar y hablar con la gente","Je veux apprendre l'espagnol parce que j'adore voyager et parler avec les gens","pres","querer · aprender · encantar","quiero + infinitif. me encanta + infinitif (singulier). « la gente » est singulier."],
+ ["Mi madre vive cerca de aquí y viene a verme todos los domingos","Ma mère vit près d'ici et vient me voir tous les dimanches","pres","vivir · venir · ver","vive, viene (e→ie). viene a verme : venir a + infinitif ; ver + me soudé."],
+ ["No puedo salir esta noche porque tengo que cuidar a mi hija","Je ne peux pas sortir ce soir parce que je dois garder ma fille","pres","poder · tener · cuidar","puedo (o→ue). tengo que + infinitif = je dois. cuidar a : a personnelle."],
+ ["Mis hijos van al colegio en autobús y vuelven a casa a las cinco","Mes enfants vont à l'école en bus et rentrent à la maison à cinq heures","pres","ir · volver","van (ir). al = a + el. vuelven (o→ue). « a las cinco » : l'heure prend « las »."],
+ ["Estudio español todos los días porque quiero hablar con mi familia","J'étudie l'espagnol tous les jours parce que je veux parler avec ma famille","pres","estudiar · querer · hablar","estudio (yo). quiero hablar : querer + infinitif. « español » sans article."]
+];
+const LONGS_ALTS = {
+  "Habla más despacio, por favor, no entiendo nada":["Habla más lento, por favor, no entiendo nada"],
+  "Cocinaba cuando sonó el teléfono":["Estaba cocinando cuando sonó el teléfono"],
+  "Mi abuelo nació en un pueblo pequeño y vivió allí toda su vida":["Mi abuelo nació en un pueblo pequeño y vivió allí toda la vida"],
+  "Hace dos años hicimos un viaje a Madrid y visitamos el museo del Prado":["Hace dos años hicimos un viaje a Madrid y visitamos el Museo del Prado"],
+  "Querría un café con leche y un vaso de agua, por favor":["Quisiera un café con leche y un vaso de agua, por favor"],
+  "Me gustaría viajar a Argentina, pero no tengo dinero":["Me gustaría viajar a Argentina pero no tengo dinero"],
+  "Esta tarde voy a llamar a mi madre y después voy a cocinar":["Esta tarde voy a llamar a mi madre y luego voy a cocinar"],
+  "Mañana vamos a ver una película y luego vamos a cenar fuera":["Mañana vamos a ver una película y después vamos a cenar fuera"],
+  "Anoche cené con mis hijos y después vimos una película":["Anoche cené con mis hijos y luego vimos una película"],
+  "Ayer no pude llamarte porque estuve toda la tarde en el trabajo":["Ayer no pude llamarte porque estuve toda la tarde trabajando"]
+};
+
+const TREGLE = {
+  perf:"on met <b>haber</b> au présent (he, has, ha, hemos, habéis, han) + le <b>participe passé</b> (-ar → -ado, -er/-ir → -ido). Participes irréguliers : hecho, dicho, visto, puesto, escrito, abierto, vuelto, roto.",
+  indef:"radical + terminaisons. -ar : é, aste, ó, amos, asteis, aron · -er/-ir : í, iste, ió, imos, isteis, ieron. Irréguliers : ser/ir = fui…, dar = di…, ver = vi…, et les « forts » (tuve, estuve, pude, quise, vine, hice, dije).",
+  imperf:"-ar : aba, abas, aba, ábamos, abais, aban · -er/-ir : ía, ías, ía, íamos, íais, ían. Seulement 3 irréguliers : ser (era), ir (iba), ver (veía).",
+  fut:"on prend l'<b>infinitif entier</b> + é, ás, á, emos, éis, án. Irréguliers (radical changé) : tendr-, har-, podr-, querr-, dir-, vendr-, sabr-.",
+  cond:"même radical que le futur (infinitif ou radical irrégulier) + ía, ías, ía, íamos, íais, ían.",
+  ira:"<b>ir</b> au présent (voy, vas, va, vamos, vais, van) + <b>a</b> + infinitif.",
+  impa:"tú = 3e personne du présent (habla) · usted / nosotros / ustedes = subjonctif (hable, hablemos, hablen) · vosotros = infinitif sans r + d (hablad). Irréguliers tú : ven, ten, haz, di, sal, pon, ve, sé.",
+  impn:"<b>no</b> + subjonctif présent pour toutes les personnes : no hables, no hable, no hablemos, no habléis, no hablen. -ar → e ; -er/-ir → a."
+};
+function tIrregulier(v, t){
+  return (t==="indef" && (INDEF_IRR[v]||INDEF_STEM[v])) || (t==="imperf" && IMPERF_IRR[v]) || ((t==="fut"||t==="cond") && FUT_STEM[v]) ||
+         (t==="perf" && PARTICIPES[v]) || (t==="impa" && (IMP_TU_IRR[v]||SUBJ_IRR[v])) || (t==="impn" && SUBJ_IRR[v]) || (t==="impn" && ["tener","hacer","decir","venir"].indexOf(v)>=0);
+}
+function tRappel(v, t){
+  return `<div class="feedback" style="background:#f6efe9;color:var(--prune-dark);">📖 <b>${T_NOM[t]}</b> : ${TREGLE[t]}<br>${tIrregulier(v,t)?"⚠️ <b>"+v+"</b> est irrégulier ici.<br>":""}<b>${v}</b> (${TV_INF[v]}) → ${tLigne(v,t).map(escHtml).join(" · ")}</div>`;
+}
+function tTableau(ts){
+  return ts.map(t=>{
+    const pers = []; for(let i=0;i<tPers(t);i++) pers.push(tPersNom(t,i));
+    return `<h4 style="margin:12px 0 4px;">${T_NOM[t]}</h4><div style="overflow-x:auto;"><table class="ttab"><tr><th></th>${pers.map(p=>`<th>${p}</th>`).join("")}</tr>` +
+      tVerbes(t).map(v=>`<tr><td><b>${v}</b></td>${tLigne(v,t).map(f=>`<td>${escHtml(f)}</td>`).join("")}</tr>`).join("") + `</table></div>`;
+  }).join("");
+}
+function tbl(rows){ return `<div style="overflow-x:auto;"><table class="ttab">` + rows.map((r,i)=>`<tr>${r.map(c=>i===0?`<th>${c}</th>`:`<td>${c}</td>`).join("")}</tr>`).join("") + `</table></div>`; }
+const LESSONS = [
+ {id:"presente", ico:"🌞", titre:"Le présent : rappel et irréguliers", tenses:[], tags:["pres"], cours:`
+  <p><b>À quoi ça sert ?</b> Habitudes (<i>todos los días estudio</i>), ce qui se passe maintenant, vérités générales, et même le futur proche (<i>mañana voy a Madrid</i>).</p>
+  <h3>Les terminaisons régulières</h3>
+  ${tbl([["","-ar (hablar)","-er (comer)","-ir (vivir)"],["yo","hablo","como","vivo"],["tú","hablas","comes","vives"],["él / ella","habla","come","vive"],["nosotros","hablamos","comemos","vivimos"],["vosotros","habláis","coméis","vivís"],["ellos / ellas","hablan","comen","viven"]])}
+  <h3>Les voyelles qui changent (la « botte »)</h3>
+  <p>Aux personnes <b>yo, tú, él, ellos</b> la voyelle du radical change ; pas à <b>nosotros / vosotros</b> :<br>
+  <b>e → ie</b> : querer → quiero, quieres, quiere, queremos, queréis, quieren<br>
+  <b>o → ue</b> : poder → puedo, puedes, puede, podemos, podéis, pueden · volver → vuelvo<br>
+  <b>e → i</b> (verbes en -ir) : pedir → pido, pides, pide, pedimos, pedís, piden</p>
+  <h3>Les « yo » irréguliers</h3>
+  <p>hacer → <b>hago</b> · tener → <b>tengo</b> · venir → <b>vengo</b> · decir → <b>digo</b> · salir → <b>salgo</b> · poner → <b>pongo</b> · ver → <b>veo</b> · saber → <b>sé</b> · dar → <b>doy</b> · conocer → <b>conozco</b>. Les autres personnes suivent souvent la règle normale (haces, hace…).</p>
+  <h3>Trois verbes à connaître par cœur</h3>
+  ${tbl([["","ser","estar","ir"],["yo","soy","estoy","voy"],["tú","eres","estás","vas"],["él / ella","es","está","va"],["nosotros","somos","estamos","vamos"],["vosotros","sois","estáis","vais"],["ellos / ellas","son","están","van"]])}
+  <h3>Pièges</h3>
+  <p>• L'âge : <i>tengo treinta y ocho años</i> (tener, pas ser).<br>• Le sujet (yo, tú…) est facultatif : le verbe suffit.<br>• <i>voy a + lieu</i> (je vais à) mais <i>voy a + infinitif</i> (je vais faire).<br>• <i>tengo que + infinitif</i> = je dois ; <i>hay que</i> = il faut.</p>
+  <p class="small">Pour t'entraîner sur les formes isolées, utilise la Session du jour ; ici tu écris des phrases longues au présent.</p>`},
+ {id:"imperatif", ico:"📣", titre:"L'impératif (ordres, conseils, demandes)", tenses:["impa","impn"], tags:["imp"], cours:`
+  <p><b>À quoi ça sert ?</b> Donner un ordre, un conseil, une consigne, inviter : <i>¡Habla!</i> <i>Ven aquí.</i> <i>No te preocupes.</i> L'espagnol a une forme pour chaque personne (tú, usted, nosotros, vosotros, ustedes).</p>
+  <h3>1. Affirmatif</h3>
+  <p><b>tú</b> = la forme « él » du présent : hablas → <b>habla</b>, comes → <b>come</b>, vives → <b>vive</b>.<br>
+  <b>usted / ustedes / nosotros</b> = le subjonctif : hable / hablen / hablemos (comer : coma, coman, comamos).<br>
+  <b>vosotros</b> = infinitif sans « r » + d : hablad, comed, vivid.</p>
+  <h3>2. Les 8 impératifs « tú » irréguliers</h3>
+  ${tbl([["infinitif","tú","exemple"],["decir","<b>di</b>","Dime la verdad."],["hacer","<b>haz</b>","Hazlo ahora."],["ir","<b>ve</b>","Ve a casa."],["poner","<b>pon</b>","Ponlo aquí."],["salir","<b>sal</b>","Sal de ahí."],["ser","<b>sé</b>","Sé amable."],["tener","<b>ten</b>","Ten paciencia."],["venir","<b>ven</b>","Ven conmigo."]])}
+  <h3>3. Négatif : no + subjonctif (toutes les personnes)</h3>
+  <p>-ar → <b>e</b> : no habl<b>es</b> · -er/-ir → <b>a</b> : no com<b>as</b>, no viv<b>as</b>.<br>Pour les irréguliers, on part du « yo » : tengo → no <b>tengas</b>, hago → no <b>hagas</b>, digo → no <b>digas</b>, vengo → no <b>vengas</b>. Spéciaux : ser → no <b>seas</b>, ir → no <b>vayas</b>, estar → no <b>estés</b>, dar → no <b>des</b>.</p>
+  <h3>4. Où va le pronom ?</h3>
+  <p>Affirmatif : <b>soudé après</b> le verbe (avec accent si besoin) : <i>dímelo, escríbeme, hazlo, levántate</i>.<br>Négatif : <b>avant</b> le verbe, séparé : <i>no me lo digas, no te levantes</i>.</p>
+  <h3>Pièges</h3>
+  <p>• « Allons-y ! » = <b>vamos</b> (pas « vayamos »). • Pour vouloir être poli : <i>¿Puede ayudarme?</i> ou usted : <i>Abra la ventana, por favor.</i> • Jamais d'impératif affirmatif avec la forme du négatif : <i>¡Habla!</i> mais <i>¡No hables!</i></p>`},
+ {id:"futuro", ico:"🔮", titre:"Le futur (simple et proche)", tenses:["fut","ira"], tags:["fut","ira"], cours:`
+  <p><b>À quoi ça sert ?</b> Parler de ce qui arrivera. Deux façons : le <b>futur proche</b> (<i>voy a llamar</i> = je vais appeler), très courant à l'oral, et le <b>futur simple</b> (<i>llamaré</i> = j'appellerai), pour les projets, promesses, prévisions.</p>
+  <h3>1. Futur proche : ir a + infinitif</h3>
+  <p>voy a · vas a · va a · vamos a · vais a · van a + <b>infinitif</b> : <i>Voy a cocinar. ¿Vas a venir?</i></p>
+  <h3>2. Futur simple : infinitif + terminaisons</h3>
+  ${tbl([["","terminaison","hablar","comer","vivir"],["yo","-é","hablaré","comeré","viviré"],["tú","-ás","hablarás","comerás","vivirás"],["él / ella","-á","hablará","comerá","vivirá"],["nosotros","-emos","hablaremos","comeremos","viviremos"],["vosotros","-éis","hablaréis","comeréis","viviréis"],["ellos / ellas","-án","hablarán","comerán","vivirán"]])}
+  <p>Les terminaisons sont les mêmes pour -ar, -er et -ir, et tous portent un accent sauf <i>nosotros</i>.</p>
+  <h3>3. Les futurs irréguliers (radical raccourci)</h3>
+  ${tbl([["infinitif","radical","yo"],["tener","tendr-","tendré"],["hacer","har-","haré"],["poder","podr-","podré"],["querer","querr-","querré"],["decir","dir-","diré"],["venir","vendr-","vendré"],["saber","sabr-","sabré"],["salir","saldr-","saldré"],["poner","pondr-","pondré"]])}
+  <p>Les terminaisons restent les mêmes. <b>ser</b>, <b>ir</b>, <b>estar</b>, <b>ver</b>, <b>dar</b> sont réguliers (seré, iré, estaré, veré, daré).</p>
+  <h3>Pièges</h3>
+  <p>• Marqueurs : mañana, el año que viene, dentro de dos días (= dans deux jours), el próximo verano.<br>• Après « cuando » ou « si » on n'utilise pas le futur : <i>cuando llegue</i> (subjonctif), <i>si puedo</i> (présent).<br>• Le futur peut exprimer la probabilité : <i>¿Qué hora será?</i> (quelle heure peut-il bien être ?).</p>`},
+ {id:"perfecto", ico:"✅", titre:"Le passé composé (pretérito perfecto)", tenses:["perf"], tags:["perf"], cours:`
+  <p><b>À quoi ça sert ?</b> Dire ce qui s'est passé dans une période <b>qui n'est pas finie</b> : aujourd'hui, ce matin, cette semaine, cette année, ou « déjà / jamais / pas encore » : <i>Hoy he trabajado mucho. ¿Has estado en España?</i></p>
+  <h3>Formation : haber (présent) + participe passé</h3>
+  ${tbl([["","haber","+ hablado","+ comido","+ vivido"],["yo","he","he hablado","he comido","he vivido"],["tú","has","has hablado","has comido","has vivido"],["él / ella","ha","ha hablado","ha comido","ha vivido"],["nosotros","hemos","hemos hablado","hemos comido","hemos vivido"],["vosotros","habéis","habéis hablado","habéis comido","habéis vivido"],["ellos / ellas","han","han hablado","han comido","han vivido"]])}
+  <p>Participe : -ar → <b>-ado</b>, -er / -ir → <b>-ido</b>. Il ne change jamais (ni genre ni nombre) et on ne sépare jamais « haber » du participe : <i>nunca he visto</i>, <i>¿ya has comido?</i></p>
+  <h3>Participes irréguliers</h3>
+  <p>hacer → <b>hecho</b> · decir → <b>dicho</b> · ver → <b>visto</b> · poner → <b>puesto</b> · escribir → <b>escrito</b> · abrir → <b>abierto</b> · volver → <b>vuelto</b> · romper → <b>roto</b></p>
+  <h3>Marqueurs qui appellent le perfecto</h3>
+  <p>hoy · esta mañana / tarde · esta semana · este mes · este año · ya · todavía no · alguna vez · nunca · últimamente</p>
+  <h3>Pièges</h3>
+  <p>• En France on dit « j'ai mangé hier » ; en espagnol hier = <b>indefinido</b> (<i>ayer comí</i>), pas perfecto.<br>• « haber » (auxiliaire) ≠ « tener » (posséder) : <i>he tenido</i> = j'ai eu.<br>• Les pronoms se placent avant haber : <i>te lo he dicho</i>.</p>`},
+ {id:"indefinido", ico:"⏪", titre:"Le passé simple (pretérito indefinido)", tenses:["indef"], tags:["indef"], cours:`
+  <p><b>À quoi ça sert ?</b> Raconter une action <b>terminée</b> à un moment précis du passé : <i>Ayer compré pan. El año pasado viajé a Madrid. Anoche cené con mis hijos.</i> C'est le temps du récit (ce qui s'est passé).</p>
+  <h3>Les terminaisons régulières</h3>
+  ${tbl([["","-ar (hablar)","-er / -ir (comer, vivir)"],["yo","habl<b>é</b>","com<b>í</b> · viv<b>í</b>"],["tú","habl<b>aste</b>","com<b>iste</b>"],["él / ella","habl<b>ó</b>","com<b>ió</b>"],["nosotros","habl<b>amos</b>","com<b>imos</b>"],["vosotros","habl<b>asteis</b>","com<b>isteis</b>"],["ellos / ellas","habl<b>aron</b>","com<b>ieron</b>"]])}
+  <p>Attention aux accents : yo et él portent un accent (hablé, habló, comí, comió). <i>Nosotros</i> des verbes en -ar est identique au présent (hablamos) : le contexte te dit le temps.</p>
+  <h3>Les irréguliers fréquents</h3>
+  ${tbl([["infinitif","yo","él / ella","ellos"],["ser / ir","fui","fue","fueron"],["dar","di","dio","dieron"],["ver","vi","vio","vieron"],["hacer","hice","hizo","hicieron"],["decir","dije","dijo","dijeron"],["tener","tuve","tuvo","tuvieron"],["estar","estuve","estuvo","estuvieron"],["poder","pude","pudo","pudieron"],["querer","quise","quiso","quisieron"],["venir","vine","vino","vinieron"]])}
+  <p>Les verbes « forts » (tener, estar, poder, querer, venir, hacer, decir) ont un radical spécial et les terminaisons <b>e, iste, o, imos, isteis, ieron</b> — sans aucun accent.</p>
+  <h3>Marqueurs</h3>
+  <p>ayer · anoche · anteayer · el año pasado · el lunes pasado · hace dos años · en 2020 · una vez · de repente</p>
+  <h3>Pièges</h3>
+  <p>• <b>ser</b> et <b>ir</b> font la même chose : <i>fui</i> = je fus / je suis allé ; le contexte tranche.<br>• Radicaux qui changent aussi à la 3e personne : <i>durmió, pidió, leyó, creyó</i>.<br>• <i>Dijeron</i> (pas « dijieron »).</p>`},
+ {id:"imperfecto", ico:"🎞️", titre:"L'imparfait (pretérito imperfecto)", tenses:["imperf"], tags:["imperf"], cours:`
+  <p><b>À quoi ça sert ?</b> Décrire le passé : <b>habitudes</b> (<i>todos los domingos comíamos juntos</i>), <b>décors et descriptions</b> (<i>hacía frío, era grande</i>), <b>actions qui durent</b> ou simultanées (<i>mientras cocinaba, escuchaba música</i>), l'heure et l'âge au passé (<i>eran las ocho, tenía diez años</i>).</p>
+  <h3>Les terminaisons</h3>
+  ${tbl([["","-ar (hablar)","-er / -ir (comer, vivir)"],["yo","habl<b>aba</b>","com<b>ía</b>"],["tú","habl<b>abas</b>","com<b>ías</b>"],["él / ella","habl<b>aba</b>","com<b>ía</b>"],["nosotros","habl<b>ábamos</b>","com<b>íamos</b>"],["vosotros","habl<b>abais</b>","com<b>íais</b>"],["ellos / ellas","habl<b>aban</b>","com<b>ían</b>"]])}
+  <h3>Les 3 seuls irréguliers</h3>
+  ${tbl([["","ser","ir","ver"],["yo","era","iba","veía"],["tú","eras","ibas","veías"],["él / ella","era","iba","veía"],["nosotros","éramos","íbamos","veíamos"],["vosotros","erais","ibais","veíais"],["ellos / ellas","eran","iban","veían"]])}
+  <h3>Marqueurs qui appellent l'imparfait</h3>
+  <p>siempre · todos los días / domingos · antes · de niño/a · de pequeño/a · cuando era joven · mientras · a menudo</p>
+  <h3>Pièges</h3>
+  <p>• Le « yo » et le « él » sont identiques (hablaba) : le sujet est donc souvent exprimé pour lever le doute.<br>• Tous les verbes en -er / -ir (même tener, hacer, decir, poder, querer, venir) sont <b>réguliers</b> : tenía, hacía, decía, podía, quería, venía.<br>• Accent sur toutes les formes en -ía et à <i>nosotros</i> des -ar (hablábamos).</p>`},
+ {id:"contraste", ico:"⚖️", titre:"Indefinido ou imparfait ? (choisir son passé)", tenses:[], tags:["mix"], cours:`
+  <p><b>La question qui tue :</b> en français « il pleuvait / il a plu », « je mangeais / j'ai mangé ». En espagnol, tu choisis selon ce que tu veux dire.</p>
+  ${tbl([["Imparfait (la scène)","Indefinido (l'événement)"],["décor, description, météo","action terminée, point précis"],["habitude (« à chaque fois »)","fait unique (« une fois »)"],["action en cours, qui dure","action qui interrompt / début / fin"],["heure, âge, état","succession d'actions (puis… puis…)"]])}
+  <h3>L'image à garder en tête</h3>
+  <p>L'imparfait, c'est <b>la toile de fond</b> (<i>hacía sol, los niños jugaban</i>) ; l'indefinido, c'est <b>ce qui se passe devant cette toile</b> (<i>de repente empezó a llover</i>). Les deux se combinent dans la même phrase : <i>Cocinaba (fond) cuando sonó (événement) el teléfono.</i></p>
+  <h3>Les mots-signaux</h3>
+  ${tbl([["Imparfait","Indefinido","Perfecto"],["siempre, antes, todos los…, mientras, de niño","ayer, anoche, el año pasado, hace dos años, una vez, de repente","hoy, esta semana, este año, ya, nunca, todavía no"]])}
+  <h3>Le piège du français</h3>
+  <p>« Hier j'ai mangé » (passé composé en français) = <b>ayer comí</b> (indefinido), car hier est fini. « Aujourd'hui j'ai mangé » = <b>hoy he comido</b> (perfecto), car aujourd'hui n'est pas fini.</p>
+  <p class="small">Dans les exercices, chaque phrase te dit le temps attendu. Vérifie à chaque fois si c'est une scène (imparfait) ou un événement (indefinido).</p>`},
+ {id:"condicional", ico:"🌈", titre:"Le conditionnel (politesse, conseils, hypothèses)", tenses:["cond"], tags:["cond"], cours:`
+  <p><b>À quoi ça sert ?</b> Être poli (<i>¿Podrías ayudarme?</i> <i>Querría un café</i>), conseiller (<i>Deberías descansar</i>), rêver (<i>Me gustaría viajar</i>), imaginer (<i>Con más tiempo, haría deporte</i>), rapporter un futur dans le passé (<i>dijo que vendría</i>).</p>
+  <h3>Formation : le radical du futur + ía</h3>
+  ${tbl([["","terminaison","hablar","tener","hacer"],["yo","-ía","hablaría","tendría","haría"],["tú","-ías","hablarías","tendrías","harías"],["él / ella","-ía","hablaría","tendría","haría"],["nosotros","-íamos","hablaríamos","tendríamos","haríamos"],["vosotros","-íais","hablaríais","tendríais","haríais"],["ellos / ellas","-ían","hablarían","tendrían","harían"]])}
+  <p>Les terminaisons sont celles de l'imparfait des verbes en -er/-ir, ajoutées à l'<b>infinitif</b> (ou au radical irrégulier du futur : tendr-, har-, podr-, querr-, dir-, vendr-, sabr-).</p>
+  <h3>Expressions très utiles</h3>
+  <p>me gustaría = j'aimerais · querría / quisiera = je voudrais · podrías… = pourrais-tu… · deberías = tu devrais · yo en tu lugar… = à ta place…</p>
+  <h3>Hypothèse : si + subjonctif imparfait → conditionnel</h3>
+  <p><i>Si tuviera dinero, compraría una casa.</i> (si j'avais…, j'achèterais…). Jamais de conditionnel après « si ».</p>
+  <h3>Pièges</h3>
+  <p>• « dijo que vendría » (il a dit qu'il viendrait) : après un verbe au passé, le futur devient conditionnel.<br>• Les accents : toutes les formes ont <b>ía</b> (accent sur le í).</p>`}
+];
+
+/* ---- exercices : clés, questions, correction (partagés par l'onglet Cours et la Session) ---- */
+LONGS.forEach((x,i)=>{ SENT_FR["L"+i] = x[1]; });
+Object.keys(LONGS_ALTS).forEach(k=>{ ALTS[k] = LONGS_ALTS[k]; });
+LONGS.forEach(x=>{ SENT_NOTES[x[0]] = x[4]; });
+function lonKeys(tags){ const k = []; LONGS.forEach((x,i)=>{ if(tags.indexOf(x[2])>=0) k.push("l:"+i); }); return k; }
+function leconCles(L){ return tCles(L.tenses).concat(lonKeys(L.tags)); }
+function coursOuverts(){ state.coursVu = state.coursVu || {}; return LESSONS.filter(L=>state.coursVu[L.id]); }
+function tempsKeysOuverts(){ let k = []; coursOuverts().forEach(L=>{ k = k.concat(leconCles(L)); }); return k; }
+const TQ_PRON = ["yo","tú","tu","él","el","ella","usted","nosotros","nosotras","vosotros","vosotras","ellos","ellas","ustedes"];
+let tqCtx = "cr";
+function tqHtml(it){
+  const k = it.key;
+  if(k[0]==="t"){
+    const [t,v,pi] = k.slice(2).split("|"); it.kind = "t"; it.t = t; it.v = v; it.pi = +pi;
+    const imp = (t==="impa"||t==="impn");
+    return `<p>Conjugue <b>${v}</b> (${TV_INF[v]})</p><p style="margin:2px 0 8px;"><span class="pill" style="cursor:default;">${T_NOM[t]}</span> <b style="font-size:1.1rem;">${tPersNom(t,it.pi)}</b></p>` +
+      (imp && t==="impn" ? `<p class="small">Écris la forme complète, avec « no ».</p>` : "") +
+      `<input type="text" id="tqIn" placeholder="écris la forme (accents facultatifs)..." autocapitalize="off" autocomplete="off" onkeydown="if(event.key==='Enter')tqVerifier()"><div style="height:10px;"></div><button class="btn" id="tqOk" onclick="tqVerifier()">Valider</button>`;
+  }
+  const i = +k.slice(2), L = LONGS[i]; it.kind = "l"; it.i = i; it.es = L[0]; it.fr = L[1]; it.tag = L[2];
+  return `<p class="small">Traduis en espagnol — <b>temps attendu : ${T_NOM[it.tag==="imp" ? "impa" : it.tag]||it.tag}${it.tag==="imp"?" / négatif":""}</b></p><p style="font-size:1.15rem;margin:6px 0;">${escHtml(it.fr)}</p>` +
+    `<p class="small"><span class="pill" onclick="document.getElementById('tqIdx').classList.toggle('hidden')">💡 Indice</span></p><p class="small hidden" id="tqIdx">Verbes : <b>${escHtml(L[3])}</b></p>` +
+    `<input type="text" id="tqIn" placeholder="écris toute la phrase (accents facultatifs)..." autocapitalize="off" autocomplete="off" onkeydown="if(event.key==='Enter')tqVerifier()"><div style="height:10px;"></div><button class="btn" id="tqOk" onclick="tqVerifier()">Valider</button>`;
+}
+function tqVerifier(){
+  const ctx = tqCtx==="ss" ? ss : cr; if(!ctx || ctx.repondu) return;
+  const it = ctx.cur, inp = document.getElementById("tqIn"), saisi = inp.value;
+  if(!saisi.trim()) return;
+  ctx.repondu = true; inp.disabled = true; document.getElementById("tqOk").classList.add("hidden");
+  const micId = tqCtx==="ss" ? "ssMic" : "crMic";
+  let niveau, html, dit;
+  if(it.kind==="t"){
+    const correct = tconj(it.v, it.t, it.pi);
+    let ans = saisi.trim().toLowerCase().replace(/[¿¡?!.,;]/g,"").replace(/\s+/g," ").split(" ");
+    if(ans.length>1 && TQ_PRON.indexOf(ans[0])>=0) ans.shift();
+    ans = ans.join(" ");
+    const ok = plat(ans)===plat(correct) || (it.t==="impn" && plat(ans)===plat(correct.slice(3)));
+    niveau = ok ? 2 : 0;
+    dit = correct.replace(/^no /,"no ");
+    html = (ok ? `<div class="feedback ok">✓ Correct ! <b>${escHtml(correct)}</b>${noteAccent(ans, correct)}</div>` : `<div class="feedback bad">✗ La bonne forme : <b>${escHtml(correct)}</b></div>` + tRappel(it.v, it.t)) +
+      `<p style="margin-top:8px;"><span class="pill" onclick="lirePhrase(${JSON.stringify(dit).replace(/"/g,'&quot;')})">🔊 Écouter</span> <span class="pill mic" onclick="repeter(${JSON.stringify(dit).replace(/"/g,'&quot;')},'${micId}')">🎤 Répéter</span></p><div class="mic-out" id="${micId}"></div>`;
+  } else {
+    const e = evalLibre(it.es, saisi); niveau = e.niveau; dit = it.es.replace(/[¿?]/g,"");
+    html = libreFeedback(it.es, saisi, e).replace("__OUT__", micId) + `<div class="mic-out" id="${micId}"></div>` +
+      (niveau===2 ? `<div class="feedback" style="background:#f6efe9;color:var(--prune-dark);">💡 ${escHtml(LONGS[it.i][4])}</div>` : "");
+  }
+  const lab = ctx.label || "Suivante →", fn = tqCtx==="ss" ? "ssNext" : "crNext";
+  document.getElementById(tqCtx==="ss" ? "ssFb" : "crFb").innerHTML = html + srsNextHtmlN(it.key, niveau, lab, fn);
+  if(tqCtx==="ss") ssCompte(niveau===2); else { ctx.n++; if(niveau===2) ctx.ok++; }
+  parler(dit);
+}
+/* ---- onglet Cours ---- */
+let cr = null;
+function leconPct(L){ return jaugeSrs(leconCles(L)); }
+function coursListe(){
+  document.getElementById("coursLecon").classList.add("hidden");
+  const z = document.getElementById("coursListe"); z.classList.remove("hidden");
+  state.coursVu = state.coursVu || {};
+  z.innerHTML = `<h2 class="section-title"><span class="dot"></span>Mes cours</h2>
+    <p class="small">Chaque cours t'explique le temps, puis tu t'entraînes : conjugaison et phrases longues à écrire. Fais-les dans l'ordre. Dès qu'un cours est ouvert, ses exercices entrent dans ta session du jour.</p>` +
+    LESSONS.map((L,i)=>{
+      const j = leconPct(L), vu = !!state.coursVu[L.id];
+      return `<div class="card"><h3 style="margin:0 0 4px;">${L.ico} ${i+1}. ${escHtml(L.titre)}</h3>` +
+        `<p class="small" style="margin:0 0 6px;">${vu ? j.vus+" / "+j.total+" exercices vus · "+j.maitrises+" maîtrisés" : "À découvrir · "+j.total+" exercices"}</p>` +
+        `<div class="progress-track"><div class="progress-fill" style="width:${vu?j.pctFin:0}%"></div></div>` +
+        `<button class="btn ${vu?'secondary':''}" style="margin-top:8px;" onclick="coursOuvrir('${L.id}')">${vu?"Revoir le cours / m'entraîner":"Commencer le cours"}</button></div>`;
+    }).join("");
+}
+function coursOuvrir(id){
+  const L = LESSONS.find(x=>x.id===id); state.coursVu = state.coursVu || {}; state.coursVu[id] = 1; saveState();
+  document.getElementById("coursListe").classList.add("hidden");
+  const z = document.getElementById("coursLecon"); z.classList.remove("hidden");
+  const nb = leconCles(L).length;
+  z.innerHTML = `<button class="btn secondary" style="margin-bottom:8px;" onclick="coursListe()">← Tous les cours</button>
+    <div class="card cours"><h2 class="section-title"><span class="dot"></span>${L.ico} ${escHtml(L.titre)}</h2>${L.cours}
+    ${L.tenses.length ? `<details style="margin-top:10px;"><summary><b>📋 Tableau complet des verbes</b></summary>${tTableau(L.tenses)}</details>` : ""}</div>
+    <div class="card"><h3 style="margin:0 0 6px;">📝 À toi !</h3><p class="small">Séries de 10 : ${L.tenses.length?"conjugaison + ":""}phrases longues à écrire. ${nb} exercices pour ce cours.</p>
+    <button class="btn" onclick="crStart('${id}')">▶ Lancer une série</button></div>
+    <div class="card hidden" id="crCard"><p class="small" id="crProg"></p><div class="progress-track"><div class="progress-fill" id="crFill" style="width:0%"></div></div><div id="crBody"></div><div id="crFb"></div></div>`;
+  window.scrollTo(0,0); renderStats();
+}
+function crStart(id){
+  const L = LESSONS.find(x=>x.id===id);
+  cr = {L, n:0, ok:0, N:10, last:null, cur:null, repondu:false, tour:0};
+  document.getElementById("crCard").classList.remove("hidden");
+  crSuivante();
+  document.getElementById("crCard").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function crNext(){ crSuivante(); }
+function crSuivante(){
+  tqCtx = "cr";
+  const body = document.getElementById("crBody"), fb = document.getElementById("crFb"); fb.innerHTML = "";
+  if(cr.n>=cr.N){ crBilan(); return; }
+  const conj = tCles(cr.L.tenses), lon = lonKeys(cr.L.tags);
+  const useLong = lon.length && (!conj.length || cr.tour%3===2);
+  const key = srsPickKey(useLong?lon:conj, cr.last);
+  cr.tour++; cr.last = key; cr.repondu = false;
+  const it = cr.cur = {key};
+  document.getElementById("crProg").textContent = "Question " + (cr.n+1) + " / " + cr.N;
+  document.getElementById("crFill").style.width = (100*cr.n/cr.N) + "%";
+  cr.label = (cr.n+1>=cr.N) ? "Voir mon bilan →" : "Suivante →";
+  body.innerHTML = tqHtml(it);
+  const inp = document.getElementById("tqIn"); if(inp) inp.focus();
+}
+function crBilan(){
+  document.getElementById("crFill").style.width = "100%";
+  document.getElementById("crProg").textContent = "Série terminée";
+  document.getElementById("crBody").innerHTML = `<p style="font-size:1.2rem;"><b>${cr.ok} / ${cr.N} réussis</b></p><p class="small">Les erreurs reviennent vite dans ta répétition espacée ; les réussites s'espacent.</p>`;
+  document.getElementById("crFb").innerHTML = `<button class="btn" style="margin-top:10px;" onclick="crStart('${cr.L.id}')">10 de plus</button><button class="btn secondary" style="margin-top:8px;" onclick="coursListe()">Retour aux cours</button>`;
+  renderStats();
+}
+function majCoursResume(){
+  const e = document.getElementById("coursResume"); if(!e) return;
+  const o = coursOuverts().length;
+  const suiv = LESSONS.find(L=>!(state.coursVu||{})[L.id]);
+  e.textContent = o + " / " + LESSONS.length + " cours ouverts" + (suiv ? " · prochain : " + suiv.titre : " · tous ouverts, bravo !");
+}
+/* ---- explications de formes (autres temps) ---- */
+let __tf = null;
+function formesTemps(){
+  if(__tf) return __tf; const m = {};
+  const add = (f, e)=>{ const k = plat(f); if(k.indexOf(" ")>=0) return; (m[k] = m[k]||[]).push(e); };
+  Object.keys(VERBS).forEach(v=>VERBS[v].forms.forEach((f,i)=>add(f,{v,t:"pres",i})));
+  ["indef","imperf","fut","cond"].forEach(t=>TV.forEach(v=>{ for(let i=0;i<6;i++) add(tconj(v,t,i),{v,t,i}); }));
+  TV.forEach(v=>add(tPart(v),{v,t:"part",i:0}));
+  ["impa"].forEach(t=>TV_IMP.forEach(v=>{ for(let i=0;i<5;i++) add(tconj(v,t,i),{v,t,i}); }));
+  TV_IMP.forEach(v=>{ for(let i=0;i<5;i++) add(tconj(v,"impn",i).slice(3),{v,t:"impn",i}); });
+  return __tf = m;
+}
+const T_ART = {indef:"à l'indefinido", imperf:"à l'imparfait", fut:"au futur simple", cond:"au conditionnel", impa:"à l'impératif affirmatif", impn:"à l'impératif négatif", ira:"au futur proche", perf:"au passé composé"};
+function descForme(e, autres){
+  if(e.t==="part") return `le participe passé de <b>${e.v}</b>`;
+  const vs = (autres||[e.v]).map(v=>"<b>"+v+"</b>").join(" / ");
+  if(e.t==="pres") return `${vs} au présent (${PRONOUNS[e.i].toLowerCase()})`;
+  return `${vs} ${T_ART[e.t]} (${tPersNom(e.t,e.i)})`;
+}
+function expliquerTemps(attOrig, saisiTok){
+  const F = formesTemps(), pw = plat(attOrig), E = F[pw], S = saisiTok ? F[saisiTok] : null;
+  if(!E) return null;
+  const e0 = E[0];
+  if(S){
+    const s0 = S.find(x=>x.v===e0.v) || S[0];
+    if(s0.t==="pres" && e0.t==="pres") return null;
+    if(s0.v===e0.v && s0.t===e0.t && s0.i===e0.i) return null;
+    const vsS = S.filter(x=>x.t===s0.t&&x.i===s0.i).map(x=>x.v), vsE = E.filter(x=>x.t===e0.t&&x.i===e0.i).map(x=>x.v);
+    return `« ${escHtml(saisiTok)} » = ${descForme(s0,vsS)}. Ici il faut ${descForme(e0,vsE)} → <b>${escHtml(attOrig)}</b>.`;
+  }
+  if(e0.t==="pres") return null;
+  return `Il manque <b>${escHtml(attOrig)}</b> = ${descForme(e0, E.filter(x=>x.t===e0.t&&x.i===e0.i).map(x=>x.v))}.`;
+}
+
 function renderErrList(){
   document.getElementById("errList").innerHTML = ERRORS.map(e=>
     `<div class="err-row"><span class="err-wrong">${e[0]}</span><br><span class="err-right">✓ ${e[1]}</span> <span class="small">(${e[2]})</span><br><span class="small">${e[3]}</span></div>`
