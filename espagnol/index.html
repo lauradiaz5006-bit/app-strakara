@@ -347,6 +347,11 @@
           mi / mis (mon, ma / mes) · tu / tus (ton, ta / tes) · <b>su / sus</b> (son, sa, leur / ses, leurs) · nuestro/a/os/as (notre, nos) · vuestro/a/os/as (votre, vos)<br>
           <i>su casa = sa maison · sus hijos = ses enfants.</i> Attention : <b>tú</b> (toi) ≠ <b>tu</b> (ton/ta), <b>él</b> (lui) ≠ <b>el</b> (le).<br>
           Et « son » en espagnol : <b>ellos son</b> = ils sont (verbe ser), alors que <b>su</b> = son/sa.</p>
+          <p><b>Ir ou venir ?</b><br>
+          <b>ir</b> (aller) : voy, vas, va, vamos, vais, van → on s'éloigne vers un lieu : <i>voy al colegio</i>, <i>voy a comer</i> (futur proche).<br>
+          <b>venir</b> : vengo, vienes, viene, venimos, venís, vienen → on vient VERS moi / d'un lieu d'origine : <i>vengo de Francia</i>, <i>¿vienes a mi fiesta?</i><br>
+          Pièges : « J'arrive ! » = <i>¡Ya voy!</i> · « je viens avec toi » = <i>voy contigo</i> · « je viens de manger » = <i>acabo de comer</i> (pas « vengo de »).</p>
+          <p><b>a / de + article</b> : a + el = <b>al</b>, de + el = <b>del</b> ; a la, de la restent séparés. Devant une personne complément : <b>a</b> (llamo a mi madre). « casa » (chez soi) : a casa, de casa, sans article.</p>
           <p><b>Articles</b><br>
           masculin : <b>el</b> (le) · <b>los</b> (les) · <b>un</b> (un) · <b>unos</b> (des)<br>
           féminin : <b>la</b> (la) · <b>las</b> (les) · <b>una</b> (une) · <b>unas</b> (des)<br>
@@ -354,6 +359,13 @@
           Piège : <i>el agua</i> (féminin, mais on dit « el » devant un a accentué).</p>
         </div>
       </details>
+    </div>
+    <div class="pill-row" id="pmFiltres" style="justify-content:center;">
+      <div class="pill" data-f="all" onclick="setPmFiltre('all')">Tout</div>
+      <div class="pill" data-f="irvenir" onclick="setPmFiltre('irvenir')">Ir / venir</div>
+      <div class="pill" data-f="articles" onclick="setPmFiltre('articles')">Articles, a, de</div>
+      <div class="pill" data-f="pronoms" onclick="setPmFiltre('pronoms')">Pronoms</div>
+      <div class="pill" data-f="possessifs" onclick="setPmFiltre('possessifs')">Possessifs</div>
     </div>
     <div class="card">
       <p class="small" id="pmCat">—</p>
@@ -1742,7 +1754,7 @@ function renderCompStats(){
 
 /* ============ PETITS MOTS : pronoms, possessifs, articles ============ */
 /* [phrase avec ___, traduction, bonne réponse, mauvaises réponses, explication, catégorie] */
-const PM_CATS = {pronoms:"Pronoms (me, te, se, lo, la, le…)", possessifs:"Possessifs (mi, tu, su…)", articles:"Articles (el, la, un, al, del…)"};
+const PM_CATS = {irvenir:"Ir ou venir ? (ir / venir)", pronoms:"Pronoms (me, te, se, lo, la, le…)", possessifs:"Possessifs (mi, tu, su…)", articles:"Articles (el, la, un, al, del…)"};
 const PETITS = [
   ["Yo ___ llamo Laura.","Je m'appelle Laura.","me",["te","se","nos"],"Avec « yo » (je), le petit mot est « me » : me llamo.","pronoms"],
   ["¿Cómo ___ llamas?","Comment tu t'appelles ?","te",["me","se","os"],"Avec « tú » (tu), le petit mot est « te » : te llamas.","pronoms"],
@@ -1797,14 +1809,64 @@ const PETITS = [
   ["___ mano está fría.","La main est froide.","La",["El","Los","Un"],"Mano finit par un o mais est féminin → la mano.","articles"],
   ["___ problema es difícil.","Le problème est difficile.","El",["La","Los","Las"],"Les mots en -ma (problema, idioma, tema) sont masculins → el problema.","articles"],
   ["Hablo con ___ profesora.","Je parle avec la professeure.","la",["el","los","un"],"Profesora est féminin → la.","articles"],
-  ["Tengo ___ hijos.","J'ai trois enfants (des enfants).","tres",["los","unos","las"],"Avec un nombre, pas d'article : tengo tres hijos.","articles"]
+  ["Tengo ___ hijos.","J'ai trois enfants (des enfants).","tres",["los","unos","las"],"Avec un nombre, pas d'article : tengo tres hijos.","articles"],
+  ["Yo ___ al colegio. (je vais)","Je vais au collège.","voy",["vengo","va","vamos"],"Aller = « ir » : voy (yo). On s'éloigne de l'endroit où l'on est.","irvenir"],
+  ["Yo ___ de Francia. (je viens)","Je viens de France.","vengo",["voy","vienes","vamos"],"Venir (origine) = « venir » : vengo (yo). « vengo de » = je viens de (lieu d'origine).","irvenir"],
+  ["Tú ___ a la playa mañana.","Tu vas à la plage demain.","vas",["vienes","va","voy"],"Tu vas quelque part = « ir » : vas (tú) + a + lieu.","irvenir"],
+  ["¿De dónde ___ tú? (tu viens)","D'où viens-tu ?","vienes",["vas","viene","venís"],"« de dónde » (d'où) → venir : vienes (tú).","irvenir"],
+  ["Ella ___ al mercado.","Elle va au marché.","va",["viene","vas","vamos"],"Elle va = « ir » : va (ella). Attention : « viene » voudrait dire « elle vient ».","irvenir"],
+  ["Él ___ del trabajo. (il revient)","Il revient du travail.","viene",["va","vienen","vamos"],"Il vient / revient de quelque part = « venir » : viene (él) + de + lieu.","irvenir"],
+  ["Nosotros ___ al cine esta noche.","Nous allons au cinéma ce soir.","vamos",["venimos","vais","van"],"Nous allons = « ir » : vamos (nosotros).","irvenir"],
+  ["Nosotros ___ de Madrid.","Nous venons de Madrid.","venimos",["vamos","vienen","venís"],"Nous venons = « venir » : venimos (nosotros). Pas d'irrégularité ici.","irvenir"],
+  ["Ellos ___ a mi casa mañana. (ils viennent chez moi)","Ils viennent chez moi demain.","vienen",["van","viene","vienes"],"Quand le mouvement va VERS moi (celui qui parle), on emploie « venir » : vienen.","irvenir"],
+  ["Ellos ___ a Italia en verano.","Ils vont en Italie en été.","van",["vienen","vamos","va"],"Ils vont (loin de moi) = « ir » : van.","irvenir"],
+  ["Mañana ___ a verte. (je vais te voir)","Demain je vais te voir.","voy",["vengo","vas","vamos"],"Je me déplace vers toi : en espagnol on dit souvent « voy » (aller), pas « vengo ».","irvenir"],
+  ["¡Ya ___! (j'arrive !)","J'arrive !","voy",["vengo","vienes","vamos"],"Piège classique : quand on t'appelle, en espagnol on dit « ¡Ya voy! » (je vais), jamais « vengo ».","irvenir"],
+  ["¿___ a mi fiesta? (tu viens à ma fête ?)","Tu viens à ma fête ?","Vienes",["Vas","Voy","Viene"],"L'invitation VERS l'endroit où je suis → « venir » : ¿Vienes? (tú).","irvenir"],
+  ["Voy ___ comer. (je vais manger)","Je vais manger.","a",["de","en","que"],"« ir a + infinitif » = futur proche (je vais faire). Toujours « a » après ir.","irvenir"],
+  ["Vamos ___ bailar esta noche.","On va danser ce soir.","a",["de","en","con"],"« vamos a + infinitif » = on va (faire). Aussi pour « allons-y, dansons ».","irvenir"],
+  ["Voy ___ playa. (à la plage)","Je vais à la plage.","a la",["al","del","de la"],"ir a + lieu : avec « la playa » rien ne fusionne → a la.","irvenir"],
+  ["Vengo ___ colegio. (du collège)","Je viens du collège.","del",["al","de la","a el"],"venir de + lieu : de + el = del (colegio est masculin).","irvenir"],
+  ["Vengo ___ casa de mi madre. (de chez ma mère)","Je viens de chez ma mère.","de la",["del","al","a la"],"venir de + « la casa » : de la (rien ne fusionne avec « la »).","irvenir"],
+  ["Je viens de manger → ___ comer.","Je viens de manger.","Acabo de",["Vengo de","Voy a","Vengo a"],"Piège : « je viens de + infinitif » ne se traduit PAS par vengo de. On dit « acabar de + infinitif » : acabo de comer.","irvenir"],
+  ["¿Adónde ___ ? (tu vas)","Où vas-tu ?","vas",["vienes","va","voy"],"« adónde » (vers où) → ir : vas. « de dónde » (d'où) → venir.","irvenir"],
+  ["¿De dónde ___ ellos?","D'où viennent-ils ?","vienen",["van","viene","vamos"],"« de dónde » (d'où) → venir : vienen (ellos).","irvenir"],
+  ["¿Vosotros ___ al cine?","Vous allez au cinéma ?","vais",["venís","van","vamos"],"Vous (vosotros) allez = « ir » : vais.","irvenir"],
+  ["Vosotros ___ de Francia.","Vous venez de France.","venís",["vais","vienen","vamos"],"Vous (vosotros) venez = « venir » : venís (avec accent).","irvenir"],
+  ["Ella ___ a pie al trabajo.","Elle va à pied au travail.","va",["viene","vas","van"],"Elle va au travail = ir : va.","irvenir"],
+  ["Mi hermano ___ a verme el sábado. (il vient me voir)","Mon frère vient me voir samedi.","viene",["va","vienen","vas"],"Il vient VERS moi → venir : viene (él) + a + infinitif.","irvenir"],
+  ["Yo ___ contigo. (je viens avec toi)","Je viens avec toi.","voy",["vengo","vienes","vamos"],"« Je viens avec toi » = « voy contigo » : on dit « aller avec » en espagnol.","irvenir"],
+  ["¿Quieres ___ al cine? (aller)","Tu veux aller au cinéma ?","ir",["venir","vas","voy"],"Après « quieres », on met l'infinitif : ir (aller). venir = venir.","irvenir"],
+  ["Quiero ___ a tu casa. (venir chez toi)","Je veux venir chez toi.","ir",["venir","voy","vengo"],"En français « venir chez toi », en espagnol « ir a tu casa » : je me déplace vers un lieu où je ne suis pas.","irvenir"],
+  ["¿Puedes ___ a mi casa? (venir chez moi)","Tu peux venir chez moi ?","venir",["ir","vienes","vas"],"Vers l'endroit où je suis (moi qui parle) → venir (infinitif après « puedes »).","irvenir"],
+  ["Vengo ___ mercado.","Je viens du marché.","del",["al","de la","a el"],"de + el = del (mercado est masculin).","articles"],
+  ["Voy ___ mercado.","Je vais au marché.","al",["del","a la","de el"],"a + el = al (mercado est masculin).","articles"],
+  ["Vengo ___ playa.","Je viens de la plage.","de la",["del","al","a la"],"Avec « la » : de la (rien ne fusionne).","articles"],
+  ["Voy ___ tienda.","Je vais au magasin.","a la",["al","del","de la"],"Avec « la tienda » (féminin) : a la.","articles"],
+  ["Tengo ___ amigo español.","J'ai un ami espagnol.","un",["una","el","unos"],"Amigo est masculin → un.","articles"],
+  ["Tengo ___ amiga española.","J'ai une amie espagnole.","una",["un","la","unas"],"Amiga est féminin → una.","articles"],
+  ["Es ___ problema grande.","C'est un grand problème.","un",["una","la","unos"],"« problema » finit par -a mais est masculin → un problema.","articles"],
+  ["Es ___ mano pequeña.","C'est une petite main.","una",["un","el","unas"],"« mano » finit par -o mais est féminin → una mano.","articles"],
+  ["El libro es ___ profesor.","Le livre est du professeur.","del",["al","de la","de el"],"« de + el » devient del : el libro del profesor.","articles"],
+  ["El libro es ___ profesora.","Le livre est de la professeure.","de la",["del","al","a la"],"Avec « la profesora » : de la.","articles"],
+  ["Es ___ casa de mi madre.","C'est la maison de ma mère.","la",["el","una","un"],"Casa est féminin singulier → la.","articles"],
+  ["Voy ___ casa de mi madre.","Je vais chez ma mère.","a la",["al","del","de la"],"a + la casa → a la.","articles"],
+  ["Llamo ___ mi madre.","J'appelle ma mère.","a",["al","la","de"],"Devant une personne complément d'objet, on met « a » : llamo a mi madre.","articles"],
+  ["Veo ___ mi hermano.","Je vois mon frère.","a",["al","el","de"],"« a » personnelle devant une personne : veo a mi hermano.","articles"],
+  ["Vengo ___ casa.","Je rentre de chez moi (je viens de la maison).","de",["del","de la","a"],"« casa » sans article dans « de casa, en casa, a casa » (chez soi).","articles"],
+  ["Voy ___ casa.","Je rentre à la maison.","a",["al","a la","en"],"« voy a casa » (chez moi) : pas d'article avec casa.","articles"]
 ];
 const PM_SERIE = 10;
 let pmSerie = {n:0, ok:0, rates:[]}, pmCur = null;
+let pmFiltre = "all";
+function setPmFiltre(f){ pmFiltre = f; startPmSerie(); }
+function majPmFiltres(){ document.querySelectorAll("#pmFiltres .pill").forEach(e=>{ e.style.background = e.dataset.f===pmFiltre ? "var(--rose-deep)" : ""; }); }
 function startPmSerie(){ pmSerie = {n:0, ok:0, rates:[]}; newPm(); renderPmStats(); }
 function newPm(){
   if(pmSerie.n >= PM_SERIE){ showPmBilan(); return; }
-  const i = +srsPickKey(PETITS.map((_,k)=>"m:"+k), pmCur ? "m:"+pmCur.i : null).slice(2);
+  majPmFiltres();
+  const ids = PETITS.map((_,k)=>k).filter(k=>pmFiltre==="all" || PETITS[k][5]===pmFiltre);
+  const i = +srsPickKey(ids.map(k=>"m:"+k), pmCur ? "m:"+pmCur.i : null).slice(2);
   const [es, fr, bon, faux, expl, cat] = PETITS[i];
   const opts = [bon].concat(faux).sort(()=>Math.random()-0.5);
   pmCur = {i, es, fr, bon, expl, cat, opts, done:false};
