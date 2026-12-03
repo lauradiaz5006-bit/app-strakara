@@ -206,6 +206,14 @@ main { max-width: 640px; margin: -20px auto 40px; padding: 0 16px; }
 .bloc-centaine { width: 64px; height: 64px; background: var(--violet); border-radius: 14px; font-size: 1.1rem; }
 .bloc-dizaine { width: 44px; height: 44px; background: var(--bleu); border-radius: 10px; font-size: 1rem; }
 .bloc-unite { width: 20px; height: 20px; background: var(--orange); border-radius: 50%; }
+.niveau-choix { text-align:center; }
+.niveau-choix h2 { margin: 6px 0 14px; }
+.niveau-liste { display:flex; flex-direction:column; gap:12px; }
+.btn-niveau { position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; background:var(--blanc); color:var(--encre); font-family:var(--display); font-weight:800; font-size:1.25rem; padding:14px 20px; border:3px solid var(--bleu); border-radius:20px; box-shadow:0 5px 0 var(--bleu-fonce); cursor:pointer; text-align:left; }
+.btn-niveau:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--bleu-fonce); }
+.btn-niveau .etoiles { font-size:1rem; letter-spacing:2px; }
+.btn-niveau.conseille { background:var(--jaune-clair); border-color:var(--orange); box-shadow:0 5px 0 var(--orange); }
+.btn-niveau .cons { position:absolute; top:-10px; right:14px; background:var(--orange); color:var(--blanc); font-size:.7rem; padding:2px 10px; border-radius:999px; }
 .niveau-badge { text-align:center; font-weight:800; color:#6b6484; margin-bottom:6px; }
 
 footer.cassie-footer {

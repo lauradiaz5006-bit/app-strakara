@@ -291,8 +291,27 @@ async function chooseAdaptiveLevel(jeu, maxLevel = 3) {
     level = !totalQ ? 1 : rate >= 0.85 ? Math.min(maxLevel, 3) : rate >= 0.6 ? 2 : 1;
   }
   level = Math.max(1, Math.min(maxLevel, level));
+  // Cassie choisit elle-même son niveau (le niveau conseillé est mis en avant)
+  level = await pickCassieLevel(maxLevel, level);
   window.__cassieLvl[jeu] = { level, max: maxLevel };
   return level;
+}
+function pickCassieLevel(maxLevel, conseille) {
+  return new Promise((resolve) => {
+    const root = document.getElementById("game-root");
+    if (!root) return resolve(conseille);
+    let html = '<div class="niveau-choix"><h2>Choisis ton niveau</h2><div class="niveau-liste">';
+    for (let n = 1; n <= maxLevel; n++) {
+      html += `<button type="button" class="btn-niveau${n === conseille ? " conseille" : ""}" data-n="${n}">` +
+        `<span class="nv">Niveau ${n}</span><span class="etoiles">${"⭐".repeat(n)}</span>` +
+        (n === conseille ? '<span class="cons">Conseillé</span>' : "") + "</button>";
+    }
+    html += "</div></div>";
+    root.innerHTML = html;
+    root.querySelectorAll(".btn-niveau").forEach((b) => {
+      b.onclick = () => resolve(parseInt(b.dataset.n, 10));
+    });
+  });
 }
 function setCassieLevel(jeu, level) {
   try { localStorage.setItem(lvlKey(jeu), String(level)); } catch (e) {}
